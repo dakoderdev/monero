@@ -2,6 +2,8 @@ const Cuaderno = (() => {
   const uid = () => crypto.randomUUID();
   const cents = pesos => Math.round((pesos + Number.EPSILON) * 100);
   const month = date => date.slice(0, 7);
+  // gastos que vuelven todos los meses aunque no se diga "mensual"
+  const FIJOS = ['alq', 'exp', 'luz', 'agua', 'gas', 'inmo', 'cisi', 'club', 'hijosalq', 'facu'];
   function empty(rules = {}) {
     return {entries: [], bills: [], statements: [], rows: [], rules: {...rules}};
   }
@@ -12,7 +14,9 @@ const Cuaderno = (() => {
     const eligible = book.bills.filter(b => b.key === key && b.kind === kind && (!b.end || month(date) < b.end));
     let bill = billId ? book.bills.find(b => b.id === billId) : eligible.find(b => sameBill(category, b.name, billName));
     if (!bill && !monthly && eligible.length === 1 && category !== 'sus') bill = eligible[0];
-    if (monthly && !bill) {
+    // si alguna vez se dejó de repetir, solo vuelve si se escribe "mensual"
+    const fijo = FIJOS.includes(category) && !book.bills.some(b => b.key === key && b.kind === kind);
+    if ((monthly || fijo) && !bill) {
       bill = {id: uid(), key, label, name:billName, category, kind, start: month(date)};
       book.bills.push(bill);
     }
@@ -33,6 +37,18 @@ const Cuaderno = (() => {
   }
   function due(book, period) {
     return book.bills.filter(b => b.start <= period && (!b.end || period < b.end) && !paid(book, b, period));
+  }
+  // fijos que todavía no se anotaron nunca: se esperan desde el mes actual, sin importe
+  function probables(book, period, current) {
+    if (period < current) return [];
+    return FIJOS.filter(c => !book.bills.some(b => b.category === c) && !book.entries.some(e => e.category === c && month(e.date) === period))
+      .map(c => ({id: c, category: c, kind: Leer.C[c][2] ? 'income' : 'expense', name: ''}));
+  }
+  function stop(book, id, period) {
+    const bill = book.bills.find(b => b.id === id);
+    if (bill) bill.end = period;
+    // dejar de repetir un probable se guarda como una cuenta ya terminada
+    else book.bills.push({id: uid(), key: id, label: '', name: '', category: id, kind: Leer.C[id][2] ? 'income' : 'expense', start: period, end: period});
   }
   function remove(book, id) {
     book.entries = book.entries.filter(e => e.id !== id);
@@ -161,6 +177,6 @@ const Cuaderno = (() => {
       tx.onabort = () => reject(failure || tx.error || Error('No se pudo guardar.'));
     });
   }
-  return {sameBill, bankRule, empty, cents, entry, due, remove, prepare, candidates, guess, record, openStore, transact};
+  return {probables, stop, sameBill, bankRule, empty, cents, entry, due, remove, prepare, candidates, guess, record, openStore, transact};
 })();
 
