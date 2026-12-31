@@ -16,4 +16,3 @@ Her list, as written on the board:
 
 
 She doesn't want to annotate more than she needs. if something is monthly, she doesn't need to remember to add it again and again.
-

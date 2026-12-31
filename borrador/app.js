@@ -54,8 +54,8 @@ function details(e) {
     const source = book().statements.find(s => s.id === r.statementId)?.source;
     return '<small>' + esc([source, dateText(r.date), r.description, moneyText(Math.abs(r.signedAmount))].join(' · ')) + '</small>';
   }).join('');
-  const k = '@' + e.id, category = e.kind === 'transfer' ? '' : opener(k,C[e.category][0]);
-  return '<div class="r sub"><span>' + dateText(e.date) + evidence + category + '</span><span>' + moneyText(e.amount) +
+  const k = '@' + e.id, category = e.kind === 'transfer' ? '' : opener(k,'Cambiar rubro');
+  return '<div class="r sub"><span>' + longDay(e.date) + evidence + category + '</span><span>' + moneyText(e.amount) +
     '</span><button data-delete="' + e.id + '" aria-label="Borrar anotación">×</button></div>' +
     (pick === k ? chips(k,{income:e.kind === 'income',current:e.category}) : '');
 }
@@ -79,7 +79,7 @@ function groups(entries) {
     const income = list[0].kind === 'income', practice = ['part','os'].includes(list[0].category);
     return '<button class="r" data-group="' + esc(k) + '" aria-expanded="' + (expanded === k) + '"><span class="n">' + esc(categoryName(list[0])) +
       (income ? '' : braille(sum(list)/100)) + '</span><span class="' + (income ? 'in' : 'out') + '">' + (income ? practice ? '' : '+' : '−') + moneyText(sum(list)) + '</span>' + arrow + '</button>' +
-      (expanded === k ? (list.sort((a,b) => b.date.localeCompare(a.date)), k === 'hijo' ? byChild(list) : list.map(details).join('')) : '');
+      (expanded === k ? (list.sort((a,b) => b.date.localeCompare(a.date)), k === 'hijo' || k === 'hijosalq' ? byChild(list) : list.map(details).join('')) : '');
   }).join('');
 }
 // ---- elegir rubro: primero los que más usa, el resto con "Más"
@@ -87,10 +87,15 @@ const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6
 function opener(k, text) {
   return '<button type="button" class="abre" data-abre="' + esc(k) + '" aria-expanded="' + (pick === k) + '">' + esc(text) + arrow + '</button>';
 }
-function chips(k, {income, current, none, bills = []}) {
-  const uses = c => book().entries.filter(e => e.category === c).length;
+// cuando todavía no hay historial que desempate: primero lo que se paga seguido y el banco no explica solo
+const COMUNES = ['sup','sal','verd','shab','salud','reg','ropa','hijo','part','os','facu','horas'];
+const rank = c => (COMUNES.indexOf(c)+1) || COMUNES.length+1;
+function chips(k, {income, current, none, bills = [], first = []}) {
+  // lo ya anotado más lo contestado en el extracto que se está revisando
+  const used = [...book().entries, ...(review ? review.decisions.values() : [])];
+  const uses = c => used.filter(e => e.category === c).length;
   let list = Object.keys(C).filter(c => (income === undefined || !!C[c][2] === income) && (c !== 'efvo' || c === current))
-    .sort((a,b) => (b === current)-(a === current) || uses(b)-uses(a));
+    .sort((a,b) => (b === current)-(a === current) || first.includes(b)-first.includes(a) || uses(b)-uses(a) || rank(a)-rank(b));
   const more = !todos && list.length > 8;
   // "Otros" siempre a la vista: es la salida cuando ningún rubro va
   if (more) { const others = income === undefined ? ['otro','otroin'] : [income ? 'otroin' : 'otro']; list = [...list.filter(c => !others.includes(c) || c === current).slice(0,7-others.length),...others.filter(c => c !== current)]; }
@@ -136,13 +141,25 @@ function draw() {
     groups(income.filter(e => !practice.includes(e))) + (expenses.length ? '<h3>Gastos</h3>' + groups(expenses) : '');
   const cash = all.filter(e => e.category === 'efvo');
   $('#pend').innerHTML = cash.length ? '<details><summary>Retiros de efectivo <span>' + moneyText(sum(cash)) + '</span></summary>' + cash.map(details).join('') + '</details>' : '';
-  const due = Cuaderno.due(book(),anchor.slice(0,7));
-  $('#mensuales').innerHTML = view === 'mes' && due.length ? '<h2>Mensuales por anotar</h2>' + due.map(b =>
+  const due = Cuaderno.due(book(),anchor.slice(0,7)).concat(Cuaderno.probables(book(),anchor.slice(0,7),today().slice(0,7)));
+  $('#mensuales').innerHTML = view === 'mes' && due.length ? '<h2>Mensuales sin confirmar</h2>' + '<p class="hint">Se esperan este mes. Suman cuando anotás el importe.</p>' + due.map(b =>
     '<div class="r"><button data-bill="' + b.id + '">' + esc(billName(b)) + '</button><button data-end="' + b.id + '">Dejar de repetir</button></div>').join('') : '';
   const pending = book().rows.filter(r => r.status === 'pending');
   $('#later').hidden = !pending.length || !!review;
   $('#later').textContent = 'Revisar pendientes (' + pending.length + ')';
 }
+// no adivinar: sin rubro claro, o un alquiler con algo más escrito (puede ser la parte de un hijo o un cobro)
+function doubtful(x, i) {
+  if (fixes.has(i) || Object.hasOwn(book().rules, key(x.name))) return false;
+  if (x.c === 'alq') return /cobr|hij/.test(key($('#txt').value)) || !!key(x.name).replace(/\b(alquiler|del|el|de|pague)\b/g,'').trim();
+  return custom(x.c) || !!x.unsure;
+}
+function direction(x, i) {
+  const income = !!C[x.c][2];
+  return '<button type="button" class="dir ' + (income ? 'in' : 'out') + '" data-flip="' + i + '" aria-label="' + (income ? 'Entra' : 'Sale') + '. Cambiar">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (income ? 'm5 12 7-7 7 7M12 19V5' : 'M12 5v14m7-7-7 7-7-7') + '"/></svg></button>';
+}
+const childName = s => s.replace(/(?<!\p{L})(le|les|pasé|pase|pagué|pague|transferí|a|al|del|de|el|alquiler|hijos?|hijas?|mi|para)(?!\p{L})/giu,' ').replace(/\s+/g,' ').trim();
 function preview() {
   // un nombre que ya apareció en una tarjeta adicional es un hijo: "andres 5000"
   const kids = Object.fromEntries(book().rows.map(cardName).filter(Boolean).map(n => [key(n),'hijo']));
@@ -158,9 +175,11 @@ function preview() {
   if (bill && draft.length === 1 && key(draft[0].name) === pendingBill.name) {
     draft[0].c = bill.category; draft[0].name = billName(bill);
   } else pendingBill = null;
-  $('#pre').innerHTML = draft.map((x,i) => '<div>' + opener('#'+i,C[x.c][0]) + '<span>' + (x.invalidDate ? 'Fecha inválida' : x.d === today() ? '' : dateText(x.d)) +
-    '</span><span>' + (x.a ? moneyText(Cuaderno.cents(x.a)) : '<span class="mal">falta el importe</span>') + '</span></div>' + (pick === '#'+i ? chips('#'+i,{current:x.c}) : '')).join('') +
-    (draft.length ? '<button type="submit">Guardar</button>' : '');
+  const asks = draft.map(doubtful);
+  if (draft.length) $('#reparto').hidden = true;
+  $('#pre').innerHTML = draft.map((x,i) => '<div>' + direction(x,i) + opener('#'+i,asks[i] ? '¿Qué fue?' : C[x.c][0]) + '<span>' + (x.invalidDate ? 'Fecha inválida' : x.d === today() ? '' : dateText(x.d)) +
+    '</span><span>' + (x.a ? moneyText(Cuaderno.cents(x.a)) : '<span class="mal">falta el importe</span>') + '</span></div>' + (pick === '#'+i || (pick === null && i === asks.indexOf(true)) ? chips('#'+i,{current:asks[i] ? undefined : x.c, first:x.c === 'alq' ? ['hijosalq','alq'] : []}) : '')).join('') +
+    (draft.length ? '<button type="submit"' + (asks.includes(true) ? ' disabled' : '') + '>Guardar</button>' : '');
   hint(draft.some(x => x.usd) ? 'Ingresá el importe en pesos.' : draft.some(x => x.unsure || x.tiny) ? 'Revisá el rubro y el importe antes de guardar.' : '');
 }
 $('#txt').oninput = () => {pick = null; fixes.clear(); preview();};
@@ -168,11 +187,11 @@ $('#f').onsubmit = async event => {
   event.preventDefault();
   if (busy || review) return;
   preview();
-  if (!draft.length || draft.some(x => !(x.a > 0) || x.invalidDate || x.usd)) return;
+  if (!draft.length || draft.some(x => !(x.a > 0) || x.invalidDate || x.usd) || draft.some(doubtful)) return;
   const items = draft.slice(), corrections = new Map(fixes), selectedBill = pendingBill;
   $('#f').inert = true;
   if (await commit(data => items.forEach((x,i) => {
-    Cuaderno.entry(data, {date:x.d, category:x.c, amount:Cuaderno.cents(x.a), label:custom(x.c) || x.c === 'hijo' ? x.name : '',
+    Cuaderno.entry(data, {date:x.d, category:x.c, amount:Cuaderno.cents(x.a), label:custom(x.c) || x.c === 'hijo' ? x.name : x.c === 'hijosalq' ? childName(x.name) : '',
       kind:C[x.c][2] ? 'income' : 'expense', monthly:x.monthly, billId:selectedBill?.id, occurrence:selectedBill?.period, billName:x.name});
     if (corrections.has(i) && x.name) data.rules[key(x.name)] = x.c;
   }))) {
@@ -246,7 +265,7 @@ function card(left, who, when, amount, income, body) {
 }
 const when = rows => (rows.length > 1 ? rows.length + ' veces' : longDay(rows[0].date)) + (rows[0].detail ? ', ' + rows[0].detail : '');
 function renderReview() {
-  for (const id of ['otro-cuaderno','up','f','pend','mensuales','list','later']) $('#'+id).hidden = !!review;
+  for (const id of ['reparto','otro-cuaderno','up','f','pend','mensuales','list','later']) $('#'+id).hidden = !!review || id === 'reparto';
   if (!review) { document.body.classList.remove('uno'); $('#rev').innerHTML = ''; draw(); return; }
   const matches = proposals(), queue = [...review.ask].filter(([k]) => !review.done.has(k) && sameKey(k).length)
     .sort((a,b) => !!b[1]-!!a[1] || total(sameKey(b[0]))-total(sameKey(a[0])));
@@ -352,9 +371,49 @@ function selectedMatch() {
   const rows = proposal.rows.filter(r => review.selected.has(r.id));
   return total(rows) === proposal.target ? {proposal,rows} : null;
 }
+// ---- alquiler a los hijos: un importe por hijo, sin nada que interpretar
+let shares = [], shareBill = null;
+function kids() {
+  const names = [...book().rows.map(cardName), ...book().entries.filter(e => e.category === 'hijosalq' || e.category === 'hijo').map(child)].filter(Boolean);
+  return [...new Map(names.map(n => [key(n), n.replace(/^\p{L}/u,l => l.toUpperCase())])).values()];
+}
+function renderShares() {
+  const total = shares.reduce((n,x) => n + (money(x.amount) || 0),0);
+  $('#reparto').innerHTML = '<h2>Alquiler a los hijos</h2>' + shares.map((x,i) => '<div class="parte-hijo"><input data-i="' + i + '" data-k="name" aria-label="Nombre" placeholder="Nombre" autocomplete="off" value="' + esc(x.name) + '">' +
+    '<input data-i="' + i + '" data-k="amount" aria-label="Importe" placeholder="$" inputmode="decimal" autocomplete="off" value="' + esc(x.amount) + '"></div>').join('') +
+    '<button type="button" class="otro-hijo" data-mas-hijo>Agregar hijo</button><p class="suma">Total <b id="suma">' + moneyText(Cuaderno.cents(total)) + '</b></p>' +
+    '<button type="submit">Guardar</button><button type="button" data-cerrar>Cancelar</button>';
+  $('#reparto').hidden = false;
+}
+function openShares(bill) {
+  shareBill = bill || null;
+  const names = kids();
+  shares = (names.length ? names : ['','']).map(name => ({name, amount:''}));
+  $('#txt').value = ''; preview(); renderShares();
+  $('#reparto').querySelector('[data-k=' + (names.length ? 'amount' : 'name') + ']').focus();
+}
+$('#reparto').oninput = e => {
+  shares[e.target.dataset.i][e.target.dataset.k] = e.target.value;
+  $('#suma').textContent = moneyText(Cuaderno.cents(shares.reduce((n,x) => n + (money(x.amount) || 0),0)));
+};
+$('#reparto').onsubmit = async event => {
+  event.preventDefault();
+  const filled = shares.filter(x => x.amount.trim());
+  if (!filled.length || filled.some(x => !(money(x.amount) > 0))) return hint('Revisá los importes.');
+  const period = anchor.slice(0,7), date = period === today().slice(0,7) ? today() : Calendario.monthStart(anchor);
+  if (await commit(data => filled.forEach(x => Cuaderno.entry(data,{date, category:'hijosalq', label:x.name.trim(), billName:'',
+    amount:Cuaderno.cents(money(x.amount)), kind:'expense', billId:shareBill?.id, occurrence:period})))) {
+    $('#reparto').hidden = true; draw(); hint('Anotado',true);
+  }
+};
 document.addEventListener('click',async event => {
   const b = event.target.closest('button'); if (!b || busy || !state) return;
   const s = b.dataset;
+  if (s.flip !== undefined) {
+    const i = +s.flip; fixes.set(i,C[draft[i].c][2] ? 'otro' : 'otroin'); pick = '#'+i; todos = false; preview(); return;
+  }
+  if (s.masHijo !== undefined) { shares.push({name:'', amount:''}); renderShares(); return; }
+  if (s.cerrar !== undefined) { $('#reparto').hidden = true; return; }
   if (s.abre !== undefined) {
     pick = pick === s.abre ? null : s.abre; todos = false; repaint(s.abre);
     (document.querySelector('.chips button') || [...document.querySelectorAll('.abre')].find(x => x.dataset.abre === s.abre))?.focus(); return;
@@ -386,14 +445,16 @@ document.addEventListener('click',async event => {
     anchor = view === 'mes' ? Calendario.monthStart(anchor,delta) : Calendario.offset(anchor,7*delta);
   }
   if (s.group) expanded = expanded === s.group ? null : s.group;
-  if (s.end) await commit(data => {data.bills.find(b => b.id === s.end).end = anchor.slice(0,7);});
+  if (s.end) await commit(data => Cuaderno.stop(data,s.end,anchor.slice(0,7)));
+  if (s.bill && (book().bills.find(b => b.id === s.bill)?.category || s.bill) === 'hijosalq') { openShares(book().bills.find(b => b.id === s.bill)); return; }
   if (s.bill) {
+    // un probable todavía no tiene cuenta; en los dos casos el importe lo escribe ella
     const bill = book().bills.find(b => b.id === s.bill);
-    const last = book().entries.filter(e => e.billId === bill.id).sort((a,b) => b.date.localeCompare(a.date))[0];
-    pendingBill = {id:bill.id,period:anchor.slice(0,7),name:key(billName(bill))}; fixes.clear();
-    const date = anchor.slice(0,7) === today().slice(0,7) ? today() : Calendario.monthStart(anchor);
-    $('#txt').value = billName(bill) + ' ' + (last ? last.amount/100 : '') + ' ' + date;
-    preview(); $('#txt').focus();
+    const name = bill ? billName(bill) : C[s.bill][0];
+    pendingBill = bill ? {id:bill.id,period:anchor.slice(0,7),name:key(name)} : null; fixes.clear();
+    const date = anchor.slice(0,7) === today().slice(0,7) ? '' : ' ' + Calendario.monthStart(anchor);
+    $('#txt').value = name + ' ' + date;
+    preview(); $('#txt').focus(); $('#txt').setSelectionRange(name.length+1,name.length+1);
   }
   draw();
 });

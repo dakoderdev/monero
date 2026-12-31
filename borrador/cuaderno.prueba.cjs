@@ -120,3 +120,29 @@ test('card statement: columns, installments, dollars, extra cards and earlier pa
   assert.throws(() => tarjeta(resumen({total:'85.000,01'}),'2026-12-31'),/no suman/);
   assert.equal(tarjeta([['01/07/2026  SUPER  -50,00']],'2026-12-31'),null);
 });
+
+test('fixed bills repeat without saying so, until stopped', () => {
+  const book = Cuaderno.empty();
+  note(book,{date:'2026-07-01', category:'luz', kind:'expense'});
+  note(book,{date:'2026-07-02', category:'sup', kind:'expense'});
+  assert.deepEqual(Array.from(Cuaderno.due(book,'2026-08'),b => b.category),['luz']);
+  note(book,{date:'2026-08-05', category:'luz', kind:'expense'});
+  assert.equal(Cuaderno.due(book,'2026-08').length,0);
+  book.bills[0].end = '2026-09';
+  note(book,{date:'2026-10-01', category:'luz', kind:'expense'});
+  assert.equal(Cuaderno.due(book,'2026-11').length,0);
+  note(book,{date:'2026-11-01', category:'luz', kind:'expense', monthly:true});
+  assert.equal(Cuaderno.due(book,'2026-12').length,1);
+});
+
+test('fixed bills are expected without amounts until noted or stopped', () => {
+  const book = Cuaderno.empty();
+  const names = period => Array.from(Cuaderno.probables(book,period,'2026-12'),b => b.category);
+  assert.ok(names('2026-12').includes('alq'));
+  assert.equal(names('2026-11').length,0);
+  Cuaderno.stop(book,'club','2026-12');
+  assert.ok(!names('2027-01').includes('club'));
+  note(book,{date:'2026-12-03', category:'alq', kind:'expense'});
+  assert.ok(!names('2026-12').includes('alq'));
+  for (const c of names('2026-12')) assert.equal(Leer.leer(Leer.C[c][0] + ' 100',{today:'2026-12-31'})[0].c,c);
+});
