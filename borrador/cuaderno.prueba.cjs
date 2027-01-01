@@ -272,3 +272,161 @@ test('fixed bills are expected without amounts until noted or stopped', () => {
   for (const c of names('2026-12'))
     assert.equal(Leer.leer(Leer.C[c][0] + ' 100', { today: '2026-12-31' })[0].c, c);
 });
+
+const NUEVOS = [
+  'ayuda',
+  'indep',
+  'jub',
+  'alqin',
+  'net',
+  'prep',
+  'trans',
+  'deliv',
+  'masc',
+  'educ',
+  'cuotas',
+  'ahorro',
+];
+
+test('a new notebook waits for onboarding; a saved one is Mum’s and never asks', () => {
+  assert.equal(Cuaderno.fresh(Cuaderno.empty()), true);
+  assert.equal(Cuaderno.fresh(Cuaderno.empty({ 'b osde|true': 'os' })), false);
+  const saved = Cuaderno.empty();
+  note(saved);
+  const reopened = structuredClone(saved);
+  assert.equal(Cuaderno.fresh(reopened), false);
+  assert.equal(reopened.setup, undefined);
+  assert.equal(Cuaderno.setup(reopened), Cuaderno.MAMA);
+  assert.equal(reopened.entries.length, 1);
+  const chosen = Cuaderno.empty();
+  Cuaderno.start(chosen, 'general');
+  assert.equal(Cuaderno.fresh(structuredClone(chosen)), false);
+  assert.throws(() => Cuaderno.start(Cuaderno.empty(), 'otro'));
+  assert.throws(() => Cuaderno.start(Cuaderno.empty(), 'general', { ingresos: ['nada'] }));
+  for (const c of Cuaderno.SOLO_MAMA)
+    assert.throws(() => Cuaderno.start(Cuaderno.empty(), 'general', { diario: [c] }), c);
+});
+
+test('Mum’s setup is exactly what the app had before', () => {
+  const book = Cuaderno.empty();
+  Cuaderno.start(book, 'mama');
+  const mama = Cuaderno.setup(structuredClone(book));
+  assert.deepEqual(
+    Array.from(mama.categories),
+    Object.keys(Leer.C).filter((c) => !NUEVOS.includes(c)),
+  );
+  assert.deepEqual(Array.from(Cuaderno.fijos(book)), Array.from(Cuaderno.FIJOS));
+  assert.deepEqual(Array.from(mama.rapidos), ['part', 'os', 'sup']);
+  assert.deepEqual({ ...mama.names }, {});
+  assert.deepEqual({ ...mama.groups }, {});
+});
+
+test('the answers offer nothing specific to Mum', () => {
+  const offered = [
+    ...Cuaderno.INGRESOS.flatMap((o) => o[2]),
+    ...Cuaderno.CASA.flatMap((o) => o[2]),
+    ...Cuaderno.MENSUALES,
+    ...Cuaderno.DIARIO,
+  ];
+  for (const c of Cuaderno.SOLO_MAMA) assert.ok(!offered.includes(c), c);
+  for (const c of offered) assert.ok(Object.hasOwn(Leer.C, c), c);
+});
+
+test('skipping the questions gives a short, general notebook', () => {
+  const book = Cuaderno.empty();
+  Cuaderno.start(book, 'general');
+  const general = Cuaderno.setup(structuredClone(book));
+  for (const c of [...Cuaderno.SOLO_MAMA, 'part', 'os', 'hijo'])
+    assert.ok(!general.categories.includes(c), c);
+  for (const c of Cuaderno.SIEMPRE) assert.ok(general.categories.includes(c), c);
+  assert.equal(general.names.facu, 'Sueldo');
+  assert.deepEqual(Array.from(general.rapidos), ['facu', 'sup', 'trans']);
+  assert.deepEqual(Array.from(general.fijos), ['facu', 'luz', 'gas', 'agua', 'net']);
+  assert.deepEqual(
+    Array.from(Cuaderno.probables(book, '2026-12', '2026-12'), (b) => b.category),
+    ['facu', 'luz', 'gas', 'agua', 'net'],
+  );
+  note(book, { date: '2026-12-02', category: 'luz', kind: 'expense' });
+  assert.deepEqual(
+    Array.from(Cuaderno.due(book, '2027-01'), (b) => b.category),
+    ['luz'],
+  );
+});
+
+test('the answers decide categories, monthly bills with amounts and quick buttons', () => {
+  const book = Cuaderno.empty();
+  Cuaderno.start(book, 'general', {
+    ingresos: ['pacientes', 'cuenta'],
+    casa: 'alquilo',
+    mensuales: ['luz', 'prep'],
+    montos: { alq: 50000000, luz: 4590000, sup: 100, gas: -5 },
+    diario: ['sup', 'masc'],
+  });
+  const mine = Cuaderno.setup(structuredClone(book));
+  assert.deepEqual(Array.from(mine.categories.filter((c) => !Cuaderno.SIEMPRE.includes(c))), [
+    'os',
+    'part',
+    'luz',
+    'alq',
+    'sup',
+    'indep',
+    'prep',
+    'masc',
+  ]);
+  assert.deepEqual(Array.from(mine.rapidos), ['part', 'os', 'sup']);
+  assert.deepEqual(Array.from(mine.fijos), ['luz', 'prep', 'alq']);
+  assert.deepEqual({ ...mine.montos }, { alq: 50000000, luz: 4590000 });
+  const expected = Cuaderno.probables(book, '2026-12', '2026-12');
+  assert.equal(expected.find((b) => b.category === 'alq').amount, 50000000);
+  assert.equal(expected.find((b) => b.category === 'prep').amount, undefined);
+  note(book, { date: '2026-12-01', category: 'sup', kind: 'expense' });
+  note(book, { date: '2026-12-01', category: 'alq', kind: 'expense', amount: 50000000 });
+  assert.deepEqual(
+    Array.from(Cuaderno.due(book, '2027-01'), (b) => b.category),
+    ['alq'],
+  );
+});
+
+test('someone who does not work can start with money they receive, or with nothing', () => {
+  const helped = Cuaderno.empty();
+  Cuaderno.start(helped, 'general', { ingresos: ['ayuda'], diario: ['sup'] });
+  const mine = Cuaderno.setup(helped);
+  assert.ok(mine.categories.includes('ayuda'));
+  assert.ok(!mine.categories.includes('facu'));
+  assert.deepEqual(Array.from(mine.rapidos), ['ayuda', 'sup', 'otro']);
+  const none = Cuaderno.empty();
+  Cuaderno.start(none, 'general', { ingresos: [], diario: ['sup'] });
+  assert.ok(!Cuaderno.setup(none).categories.includes('facu'));
+  assert.deepEqual(Array.from(Cuaderno.setup(none).rapidos), ['sup', 'otro']);
+});
+
+test('a bank statement never suggests a category the notebook does not use', () => {
+  const rows = [
+    { description: 'OSDE PRESTACIONES', signedAmount: 5000000 },
+    { description: 'COMERCIO', signedAmount: -300000, extra: true },
+    { description: 'CARREFOUR', signedAmount: -300000 },
+    { description: 'YPF AV CORRIENTES', signedAmount: -3000000 },
+    { description: 'DEBITO AUTOMATICO OSDE', signedAmount: -9000000 },
+  ];
+  const mama = Cuaderno.empty(),
+    general = Cuaderno.empty(),
+    therapist = Cuaderno.empty();
+  Cuaderno.start(general, 'general');
+  Cuaderno.start(therapist, 'general', {
+    ingresos: ['pacientes'],
+    mensuales: ['prep'],
+    diario: ['sup'],
+  });
+  assert.deepEqual(
+    rows.map((r) => Cuaderno.guess(mama, r)),
+    ['os', 'hijo', 'sup', 'pending', 'pending'],
+  );
+  assert.deepEqual(
+    rows.map((r) => Cuaderno.guess(general, r)),
+    ['pending', 'pending', 'sup', 'trans', 'pending'],
+  );
+  assert.deepEqual(
+    rows.map((r) => Cuaderno.guess(therapist, r)),
+    ['os', 'pending', 'sup', 'pending', 'prep'],
+  );
+});

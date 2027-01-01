@@ -8,11 +8,16 @@ const esc = (s) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 const moneyText = (cents) => '$' + Math.round(cents / 100).toLocaleString('es-AR');
+const pesosText = (cents) =>
+  (cents / 100).toLocaleString('es-AR', { maximumFractionDigits: 2, minimumFractionDigits: 0 });
 const fmt = (date, options) =>
   new Date(date).toLocaleDateString('es-AR', { ...options, timeZone: 'UTC' });
 const dateText = (date) => fmt(date, { day: 'numeric', month: 'short', year: 'numeric' });
 const custom = (c) => c === 'otro' || c === 'otroin';
-const categoryName = (e) => (custom(e.category) && e.label ? e.label : C[e.category][0]);
+const catName = (c) => (state && Cuaderno.setup(book()).names[c]) || C[c][0];
+const groupName = (g) => (state && Cuaderno.setup(book()).groups[g]) || g;
+const inUse = (c) => !state || Cuaderno.setup(book()).categories.includes(c);
+const categoryName = (e) => (custom(e.category) && e.label ? e.label : catName(e.category));
 const billName = (b) => b.name || categoryName(b);
 const sum = (entries) => entries.reduce((total, e) => total + e.amount, 0);
 let undoTimer;
@@ -178,13 +183,15 @@ function opener(k, text) {
 }
 const GRUPOS = [
   ['Consultorio', ['part', 'os']],
-  ['Otros trabajos', ['facu', 'horas', 'otroin']],
-  ['Casa', ['alq', 'exp', 'luz', 'agua', 'gas', 'inmo', 'seg', 'mueb']],
-  ['Comida', ['sup', 'verd', 'shab']],
-  ['Hijos y regalos', ['hijo', 'hijosalq', 'reg']],
-  ['Personal', ['salud', 'ropa', 'sus']],
+  ['Otros trabajos', ['facu', 'indep', 'jub', 'alqin', 'ayuda', 'horas', 'otroin']],
+  ['Casa', ['alq', 'exp', 'luz', 'agua', 'gas', 'net', 'inmo', 'seg', 'mueb']],
+  ['Comida', ['sup', 'verd', 'deliv', 'shab']],
+  ['Transporte', ['trans']],
+  ['Hijos y regalos', ['hijo', 'hijosalq', 'masc', 'reg']],
+  ['Personal', ['salud', 'prep', 'ropa', 'educ', 'sus']],
   ['Salidas y viajes', ['sal', 'vac']],
   ['Club y comunidad', ['club', 'cisi', 'don']],
+  ['Ahorro y deudas', ['ahorro', 'cuotas']],
   ['Otros', ['imp', 'efvo', 'otro']],
 ];
 // primero lo que entra, después lo que sale
@@ -203,9 +210,9 @@ function grouped(list, chip) {
               .map(
                 ([name, cs]) =>
                   '<div class="grupo" role="group" aria-label="' +
-                  name +
+                  groupName(name) +
                   '"><span>' +
-                  name +
+                  groupName(name) +
                   '</span><div class="chips">' +
                   cs.map(chip).join('') +
                   '</div></div>',
@@ -217,7 +224,10 @@ function grouped(list, chip) {
 }
 function chips(k, { income, current, none, bills = [] }) {
   const list = Object.keys(C).filter(
-    (c) => (income === undefined || !!C[c][2] === income) && (c !== 'efvo' || c === current),
+    (c) =>
+      (inUse(c) || c === current) &&
+      (income === undefined || !!C[c][2] === income) &&
+      (c !== 'efvo' || c === current),
   );
   const chip = (c, text, bill = '') =>
     '<button type="button" data-para="' +
@@ -238,7 +248,7 @@ function chips(k, { income, current, none, bills = [] }) {
         bills.map((b) => chip(b.category, billName(b), b.id)).join('') +
         '</div>'
       : '') +
-    grouped(list, (c) => chip(c, C[c][0])) +
+    grouped(list, (c) => chip(c, catName(c))) +
     (none ? '<div class="chips">' + chip('', 'No contar') + '</div>' : '') +
     '</div>'
   );
@@ -248,8 +258,7 @@ let paso = 1,
   elegido = null,
   lista = false,
   mensual = null; // mensual: el que se está confirmando desde el cuaderno
-const RAPIDOS = ['part', 'os', 'sup'],
-  nuevo = $('#nuevo');
+const nuevo = $('#nuevo');
 // el importe es un campo común con la tipografía de puntos (puntos.ttf): cada columna mide 0,1 em
 const largo = (text) =>
   [...text].reduce((n, c) => n + (c === '.' ? 0.2 : c === ',' ? 0.3 : 0.6), 0);
@@ -326,7 +335,7 @@ function renderSave() {
 }
 function renderEntry() {
   const c = elegido;
-  const button = (x, text = C[x][0]) =>
+  const button = (x, text = catName(x)) =>
     '<button type="button" data-nuevo="' +
     x +
     '" aria-pressed="' +
@@ -335,7 +344,8 @@ function renderEntry() {
     esc(x === c && mensual ? mensual.name : text) +
     '</button>';
   // siempre tres y "Todos": llenan una grilla de dos por dos
-  const quick = c && !RAPIDOS.includes(c) ? [c, ...RAPIDOS.slice(0, 2)] : RAPIDOS;
+  const rapidos = state ? Cuaderno.setup(book()).rapidos : [];
+  const quick = c && !rapidos.includes(c) ? [c, ...rapidos.slice(0, 2)] : rapidos;
   const toggle =
     '<button type="button" class="abre" data-lista aria-expanded="' +
     lista +
@@ -349,7 +359,7 @@ function renderEntry() {
       toggle +
       '</div><div class="rubros">' +
       grouped(
-        Object.keys(C).filter((x) => x !== 'efvo' && x !== 'imp'),
+        Object.keys(C).filter((x) => x !== 'efvo' && x !== 'imp' && inUse(x)),
         (x) => button(x),
       ) +
       '</div>'
@@ -357,10 +367,10 @@ function renderEntry() {
       quick.map((x) => button(x, x === 'part' ? 'Paciente' : undefined)).join('') +
       toggle +
       '</div>';
-  $('#que-es').textContent = c ? mensual?.name || C[c][0] : '';
+  $('#que-es').textContent = c ? mensual?.name || catName(c) : '';
   nuevo.que.parentElement.hidden = !c || !custom(c) || !!mensual;
   // los fijos ya se repiten solos
-  nuevo.mensual.parentElement.hidden = !c || !!mensual || Cuaderno.FIJOS.includes(c);
+  nuevo.mensual.parentElement.hidden = !c || !!mensual || Cuaderno.fijos(book()).includes(c);
   $('#rubro').hidden = nuevo.importe.readOnly = paso === 2;
   $('#paso2').hidden = $('#volver').hidden = paso === 1;
   renderAmount();
@@ -434,7 +444,7 @@ nuevo.onsubmit = async (event) => {
   ) {
     anchor = date;
     draw();
-    hint('Anotado: ' + (bill?.name || name || C[c][0]) + ' ' + moneyText(amount), true);
+    hint('Anotado: ' + (bill?.name || name || catName(c)) + ' ' + moneyText(amount), true);
     resetEntry();
     scrollTo(0, 0); // sin foco en el importe: en el teléfono volvería a abrir el teclado
   }
@@ -509,6 +519,8 @@ const COLOR = {
   Personal: '#b07400',
   'Salidas y viajes': '#c43f77',
   'Club y comunidad': '#6b8e00',
+  Transporte: '#7a4fc4',
+  'Ahorro y deudas': '#0f7f8c',
   Otros: '#6f7672',
 };
 // un punto por cada 1%, sobre un ancho de cien; lo que existe se ve aunque sea con uno
@@ -615,7 +627,7 @@ function chart() {
                 '<li><b>' +
                 percent(v, expense) +
                 '</b><span>' +
-                name +
+                groupName(name) +
                 '</span><small>' +
                 moneyText(v) +
                 '</small>' +
@@ -632,14 +644,16 @@ function chart() {
 }
 function showTab(name = tab) {
   tab = name;
-  // mientras se contesta el extracto no hay otra cosa en pantalla
-  const asking = !!review || !!$('#dolar');
+  const inicio = !!state && (Cuaderno.fresh(book()) || obListo);
+  $('#inicio').hidden = !inicio;
+  const asking = inicio || !!review || !!$('#dolar');
   for (const id of ['cuaderno', 'anotar']) $('#' + id).hidden = asking || tab !== id;
   $('#grafico').hidden = asking || tab !== 'resumen';
   $('#tabs').hidden = asking;
   document.body.classList.toggle('cuaderno', tab === 'cuaderno' && !asking);
   // la barra del teléfono sigue el color de arriba de cada pestaña
-  $('meta[name=theme-color]').content = asking || tab !== 'cuaderno' ? '#E5F2EB' : '#0d0f0e';
+  const negro = inicio ? !$('#portada').hidden : !asking && tab === 'cuaderno';
+  $('meta[name=theme-color]').content = negro ? '#0d0f0e' : '#E5F2EB';
   document
     .querySelectorAll('#tabs [data-tab]')
     .forEach((b) =>
@@ -704,6 +718,7 @@ function draw() {
               b.id +
               '">' +
               esc(billName(b)) +
+              (b.amount ? ' <small>' + moneyText(b.amount) + '</small>' : '') +
               '</button><button data-end="' +
               b.id +
               '">Dejar de repetir</button></div>',
@@ -743,8 +758,24 @@ const PHRASE = {
   seg: 'es el seguro',
   mueb: 'son muebles',
   salud: 'es de farmacia o salud',
+  indep: 'es de tu trabajo por tu cuenta',
+  jub: 'es la jubilación o la pensión',
+  alqin: 'es un alquiler que cobrás',
+  ayuda: 'es plata que te pasaron',
+  net: 'es internet o el celular',
+  prep: 'es la prepaga',
+  trans: 'es transporte o nafta',
+  deliv: 'es comida afuera o delivery',
+  masc: 'es para las mascotas',
+  educ: 'es educación',
+  cuotas: 'es una cuota o un préstamo',
+  ahorro: 'es ahorro',
   otro: 'es otro gasto',
 };
+const phrase = (c) =>
+  Cuaderno.setup(book()).names[c]
+    ? { facu: 'es el sueldo', club: 'es el club o el gimnasio' }[c] || PHRASE[c]
+    : PHRASE[c];
 // el texto del banco, reducido a quién fue
 function short(n) {
   const id = n.match(/\d{11}/);
@@ -784,7 +815,7 @@ function suggestion(r) {
     known = Object.hasOwn(book().rules, rule),
     g = Cuaderno.guess(book(), r),
     day = new Date(r.date).getUTCDay();
-  if (g === 'sup' && !known && (day === 4 || day === 5)) return 'shab';
+  if (g === 'sup' && !known && (day === 4 || day === 5) && inUse('shab')) return 'shab';
   if (g !== 'pending') return null;
   const past = generic(r)
     ? null
@@ -794,7 +825,11 @@ function suggestion(r) {
   const e = past && book().entries.find((e) => e.id === past.entryId);
   if (e) return e.category;
   const s = session();
-  return r.signedAmount > 0 && s && r.signedAmount % s === 0 && r.signedAmount <= s * 6
+  return inUse('part') &&
+    r.signedAmount > 0 &&
+    s &&
+    r.signedAmount % s === 0 &&
+    r.signedAmount <= s * 6
     ? 'part'
     : '';
 }
@@ -987,7 +1022,7 @@ function renderReview() {
             '" data-c="' +
             c +
             '">Sí, ' +
-            PHRASE[c] +
+            phrase(c) +
             '</button><button class="otra" data-abre="' +
             esc(k) +
             '">No, fue otra cosa</button>'
@@ -1088,7 +1123,7 @@ function askDollar(name, t) {
   $('#dolar input').focus();
 }
 async function load(file) {
-  if (busy || review || !state) return;
+  if (busy || review || !state || Cuaderno.fresh(book())) return;
   busy = true;
   hint('Leyendo ' + file.name);
   $('#rev').innerHTML = '';
@@ -1222,6 +1257,10 @@ document.addEventListener('click', async (event) => {
   const b = event.target.closest('button');
   if (!b || busy || !state) return;
   const s = b.dataset;
+  if (b.closest('#inicio')) {
+    await inicioClick({ ...s });
+    return;
+  }
   if (s.masHijo !== undefined) {
     shares.push({ name: '', amount: '' });
     renderShares();
@@ -1375,9 +1414,14 @@ document.addEventListener('click', async (event) => {
       id: bill?.id,
       period,
       label: bill?.label || '',
-      name: bill ? billName(bill) : C[c][0],
+      name: bill ? billName(bill) : catName(c),
     };
     if (period !== today().slice(0, 7)) nuevo.fecha.value = period + '-01';
+    const amount = !bill && Cuaderno.setup(book()).montos?.[c];
+    if (amount) {
+      nuevo.importe.value = pesosText(amount);
+      amountBefore = nuevo.importe.value.replace(/\./g, '');
+    }
     renderEntry();
     nuevo.importe.focus({ preventScroll: true });
     return;
@@ -1400,6 +1444,253 @@ addEventListener('drop', (e) => {
   document.body.classList.remove('over');
   if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]);
 });
+let obPaso = 0,
+  obListo = false,
+  obMama = false,
+  respuestas = structuredClone(Cuaderno.RESPUESTAS),
+  montosTexto = {};
+const PREGUNTAS = 4;
+const toggle = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
+const mensualesOfrecidos = () =>
+  Cuaderno.MENSUALES.filter((c) => c !== 'alq' || respuestas.casa === 'alquilo');
+function opcion(attr, value, text, pressed) {
+  return (
+    '<button type="button" data-' +
+    attr +
+    '="' +
+    value +
+    '" aria-pressed="' +
+    pressed +
+    '">' +
+    esc(text) +
+    '</button>'
+  );
+}
+function respuestasFinales() {
+  const montos = {};
+  for (const [c, text] of Object.entries(montosTexto)) {
+    const v = money(text);
+    if (v > 0) montos[c] = Cuaderno.cents(v);
+  }
+  const mensuales = respuestas.mensuales.filter((c) => mensualesOfrecidos().includes(c));
+  return { ...respuestas, mensuales, montos };
+}
+const nombreGeneral = (c) => Cuaderno.NOMBRES?.[c] || C[c][0];
+const PASOS = [
+  {
+    titulo: '¡Bienvenido a Monero!',
+    texto:
+      'Monero es un cuaderno para anotar lo que entra y lo que sale, y ver el mes de un vistazo. Te hago cuatro preguntas para armarlo a tu medida. Todo queda guardado en este dispositivo.',
+    boton: 'Empezar',
+    cuerpo: () => '',
+  },
+  {
+    titulo: '¿De dónde viene tu plata?',
+    texto: 'Marcá todo lo que corresponda. Si ahora no te entra nada, seguí sin marcar.',
+    cuerpo: () =>
+      '<div class="opciones" role="group" aria-label="Ingresos">' +
+      Cuaderno.INGRESOS.map(([id, text]) =>
+        opcion('ingreso', id, text, respuestas.ingresos.includes(id)),
+      ).join('') +
+      '</div>',
+  },
+  {
+    titulo: '¿Dónde vivís?',
+    texto: 'Así sé si el alquiler va entre los gastos de cada mes.',
+    cuerpo: () =>
+      '<div class="opciones una" role="group" aria-label="Dónde vivís">' +
+      Cuaderno.CASA.map(([id, text]) => opcion('casa', id, text, respuestas.casa === id)).join('') +
+      '</div>',
+  },
+  {
+    titulo: '¿Qué pagás todos los meses?',
+    texto:
+      'Te lo recuerdo cada mes hasta que lo anotes. Si sabés cuánto es más o menos, escribilo y ya viene cargado.',
+    cuerpo: () =>
+      '<div class="opciones" role="group" aria-label="Gastos de todos los meses">' +
+      mensualesOfrecidos()
+        .map((c) => {
+          const on = respuestas.mensuales.includes(c);
+          return (
+            '<div class="fila">' +
+            opcion('mensual', c, nombreGeneral(c), on) +
+            (on
+              ? '<label>Cuánto, más o menos <input data-monto="' +
+                c +
+                '" inputmode="decimal" placeholder="$ opcional" aria-label="Cuánto es ' +
+                esc(nombreGeneral(c)) +
+                ', más o menos" value="' +
+                esc(montosTexto[c] || '') +
+                '" /></label>'
+              : '') +
+            '</div>'
+          );
+        })
+        .join('') +
+      '</div>',
+  },
+  {
+    titulo: '¿En qué se te va la plata en el día a día?',
+    texto: 'Marcá lo que uses. Lo demás va a "Otros gastos".',
+    cuerpo: () =>
+      '<div class="chips" role="group" aria-label="Gastos del día a día">' +
+      Cuaderno.DIARIO.map((c) =>
+        opcion('diario', c, nombreGeneral(c), respuestas.diario.includes(c)),
+      ).join('') +
+      '</div>',
+  },
+  {
+    titulo: 'Así queda tu cuaderno',
+    texto: 'Si algo no va, volvé atrás y cambialo.',
+    boton: 'Crear mi cuaderno',
+    cuerpo: () => {
+      const p = Cuaderno.plan(respuestasFinales());
+      const lista = (cs, amount) =>
+        '<ul>' +
+        cs
+          .map(
+            (c) =>
+              '<li>' +
+              esc(nombreGeneral(c)) +
+              (amount && p.montos[c] ? ' <small>' + moneyText(p.montos[c]) + '</small>' : '') +
+              '</li>',
+          )
+          .join('') +
+        '</ul>';
+      const uses = p.categories.filter((c) => !Cuaderno.SIEMPRE.includes(c));
+      const entra = uses.filter((c) => C[c][2]);
+      const diario = uses.filter((c) => !C[c][2] && !p.fijos.includes(c));
+      return (
+        '<div class="resumen">' +
+        '<div><h2>Lo que entra</h2>' +
+        lista(entra) +
+        '</div>' +
+        (p.fijos.some((c) => !C[c][2])
+          ? '<div><h2>Te recuerdo cada mes</h2>' +
+            lista(
+              p.fijos.filter((c) => !C[c][2]),
+              true,
+            ) +
+            '</div>'
+          : '') +
+        (diario.length ? '<div><h2>Día a día</h2>' + lista(diario) + '</div>' : '') +
+        '<div><h2>Botones para anotar rápido</h2>' +
+        lista(p.rapidos) +
+        '</div>' +
+        '</div>'
+      );
+    },
+  },
+];
+const PASO_MAMA = {
+  titulo: 'Tu cuaderno ya está armado',
+  texto:
+    'Este enlace trae tu cuaderno de siempre: el consultorio, la obra social, la facultad y los gastos de la casa, con los mismos botones. Si el enlace no era para vos, armá el tuyo.',
+  boton: 'Empezar con este cuaderno',
+  cuerpo: () => '',
+};
+function renderInicio() {
+  const listo = obListo;
+  const paso = obMama ? PASO_MAMA : PASOS[obPaso];
+  $('#portada').hidden = listo || (!obMama && obPaso > 0);
+  $('#inicio-atras').hidden = listo || obMama || obPaso === 0;
+  $('#inicio-saltar').hidden = listo || obMama || obPaso > PREGUNTAS;
+  $('#inicio-avance').hidden = listo || obMama || obPaso === 0 || obPaso > PREGUNTAS;
+  $('#inicio-cuenta').textContent = 'Pregunta ' + obPaso + ' de ' + PREGUNTAS;
+  $('.barra span').style.setProperty('--avance', (obPaso / PREGUNTAS) * 100 + '%');
+  $('#inicio-titulo').textContent = listo ? 'Tu cuaderno está listo' : paso.titulo;
+  $('#inicio-texto').textContent = listo
+    ? 'Empezá anotando algo de hoy, o subí el resumen de tu banco y lo ordeno yo.'
+    : paso.texto;
+  $('#inicio-cuerpo').innerHTML = listo ? '' : paso.cuerpo();
+  $('#empezar').textContent = listo ? 'Anotar algo' : paso.boton || 'Seguir';
+  $('#inicio-otro').hidden = !listo && !obMama;
+  $('#inicio-otro').textContent = obMama ? 'Armar el mío' : 'Subir un resumen del banco';
+}
+function irA(paso) {
+  obPaso = Math.max(0, Math.min(PASOS.length - 1, paso));
+  renderInicio();
+  showTab();
+  scrollTo(0, 0);
+  $('#inicio-titulo').focus({ preventScroll: true });
+}
+// "Empezar" sube la hoja clara, ya con la primera pregunta, y tapa la portada
+let subiendo = false;
+async function subirHoja() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return irA(1);
+  const inicio = $('#inicio'),
+    portada = $('#portada'),
+    hoja = $('#inicio .hoja'),
+    arriba = $('.inicio-arriba'),
+    desde = hoja.getBoundingClientRect().top,
+    marco = portada.getBoundingClientRect(),
+    base = inicio.getBoundingClientRect().top;
+  subiendo = true;
+  irA(1);
+  // la portada queda quieta donde estaba, atrás, mientras la hoja la tapa
+  portada.hidden = false;
+  portada.classList.add('saliendo');
+  portada.style.top = marco.top - base + 'px';
+  portada.style.height = marco.height + 'px';
+  inicio.classList.add('subiendo');
+  document.documentElement.style.overflow = 'hidden';
+  // el borde de la hoja incluye lo que asoma por arriba (ver .subiendo en el estilo)
+  const cuanto = desde - (hoja.getBoundingClientRect().top - 100);
+  const pasos = [{ transform: 'translateY(' + cuanto + 'px)' }, { transform: 'none' }];
+  const opciones = { duration: 620, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
+  await Promise.all([hoja, arriba].map((x) => x.animate(pasos, opciones).finished));
+  portada.classList.remove('saliendo');
+  portada.removeAttribute('style');
+  portada.hidden = true;
+  inicio.classList.remove('subiendo');
+  document.documentElement.style.overflow = '';
+  subiendo = false;
+}
+async function empezar(name) {
+  const answers = name === 'general' ? respuestasFinales() : undefined;
+  if (await commit((next) => Cuaderno.start(next, name, answers))) {
+    obListo = name === 'general';
+    obMama = false;
+    resetEntry();
+    renderInicio();
+    showTab('cuaderno');
+    draw();
+    if (obListo) $('#inicio-titulo').focus({ preventScroll: true });
+  }
+}
+async function inicioClick(s) {
+  if (subiendo) return;
+  if (s.ingreso) respuestas.ingresos = toggle(respuestas.ingresos, s.ingreso);
+  else if (s.casa) respuestas.casa = respuestas.casa === s.casa ? '' : s.casa;
+  else if (s.mensual) respuestas.mensuales = toggle(respuestas.mensuales, s.mensual);
+  else if (s.diario) respuestas.diario = toggle(respuestas.diario, s.diario);
+  else if (s.ob === 'seguir' && obMama) return empezar('mama');
+  else if (s.ob === 'otro' && obMama) {
+    obMama = false;
+    return irA(0);
+  } else if (s.ob === 'atras') return irA(obPaso - 1);
+  else if (s.ob === 'saltar') return empezar('general');
+  else if (s.ob === 'seguir' && obListo) {
+    obListo = false;
+    showTab('anotar');
+    return;
+  } else if (s.ob === 'otro' && obListo) {
+    obListo = false;
+    showTab('cuaderno');
+    $('#file').click();
+    return;
+  } else if (s.ob === 'seguir' && obPaso === 0) return subirHoja();
+  else if (s.ob === 'seguir')
+    return obPaso === PASOS.length - 1 ? empezar('general') : irA(obPaso + 1);
+  const key = Object.keys(s)[0];
+  renderInicio();
+  $('#inicio [data-' + key + '="' + s[key] + '"]')?.focus();
+}
+$('#inicio-cuerpo').addEventListener('input', (e) => {
+  const c = e.target.dataset.monto;
+  if (c) montosTexto[c] = e.target.value;
+});
+portada($('#portada canvas'));
 async function init() {
   resetEntry();
   showTab();
@@ -1407,6 +1698,10 @@ async function init() {
   try {
     db = await Cuaderno.openStore();
     state = await Cuaderno.transact(db, notebook, undefined, (existing) => existing || seed());
+    obMama = Cuaderno.fresh(book()) && location.hash === '#mama';
+    renderInicio();
+    resetEntry();
+    showTab();
     draw();
     $('#up').disabled = false;
   } catch (e) {

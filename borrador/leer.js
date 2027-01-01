@@ -47,6 +47,24 @@
       'Farmacia y salud',
       'farmacia,farmacity,remedio,remedios,medicamento,medicamentos,medico,dentista,salud',
     ],
+    indep: ['Trabajo por mi cuenta', 'freelance', 1],
+    jub: ['Jubilación o pensión', 'jubilacion,jubilaciones,pension,anses', 1],
+    alqin: ['Alquiler que cobro', '', 1],
+    ayuda: ['Plata que me pasan', 'beca,mesada', 1],
+    net: [
+      'Internet y celular',
+      'internet,celular,telefono,fibertel,telecentro,movistar,personal flow,cablevision',
+    ],
+    prep: ['Prepaga', ''],
+    trans: [
+      'Transporte y nafta',
+      'transporte,nafta,combustible,ypf,axion,sube,uber,cabify,didi,peaje,estacionamiento,colectivo,subte',
+    ],
+    deliv: ['Comida afuera y delivery', 'delivery,pedidosya,pedidos ya,rappi,mcdonalds,mostaza'],
+    masc: ['Mascotas', 'mascota,mascotas,veterinaria,veterinario,petshop,pet shop'],
+    educ: ['Educación', 'colegio,escuela,universidad,matricula,udemy,coursera'],
+    cuotas: ['Cuotas y préstamos', 'prestamo,prestamos'],
+    ahorro: ['Ahorro', 'ahorro,ahorros,plazo fijo,inversion,inversiones'],
     otro: ['Otros gastos', ''],
   };
   C.otroin = ['Otros ingresos', '', 1];

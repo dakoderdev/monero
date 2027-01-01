@@ -10,6 +10,180 @@ const Cuaderno = (() => {
   const month = (date) => date.slice(0, 7);
   // gastos que vuelven todos los meses aunque no se diga "mensual"
   const FIJOS = ['alq', 'exp', 'luz', 'agua', 'gas', 'inmo', 'cisi', 'club', 'hijosalq', 'facu'];
+  const RUBROS_MAMA = [
+    'os',
+    'part',
+    'facu',
+    'horas',
+    'luz',
+    'alq',
+    'exp',
+    'agua',
+    'gas',
+    'cisi',
+    'inmo',
+    'hijosalq',
+    'sup',
+    'verd',
+    'shab',
+    'sal',
+    'reg',
+    'hijo',
+    'vac',
+    'club',
+    'don',
+    'ropa',
+    'sus',
+    'seg',
+    'mueb',
+    'salud',
+    'otro',
+    'otroin',
+    'efvo',
+    'imp',
+  ];
+  const MAMA = {
+    categories: RUBROS_MAMA,
+    fijos: FIJOS,
+    rapidos: ['part', 'os', 'sup'],
+    names: {},
+    groups: {},
+  };
+  const SOLO_MAMA = ['horas', 'inmo', 'cisi', 'shab', 'hijosalq'];
+  const SIEMPRE = ['otroin', 'otro', 'imp', 'efvo'];
+  const INGRESOS = [
+    ['sueldo', 'Un sueldo', ['facu']],
+    ['cuenta', 'Trabajo por mi cuenta', ['indep']],
+    ['pacientes', 'Atiendo pacientes', ['part', 'os']],
+    ['alquileres', 'Alquileres que cobro', ['alqin']],
+    ['jubilacion', 'Jubilación o pensión', ['jub']],
+    ['ayuda', 'Familia, beca o ayuda', ['ayuda']],
+  ];
+  const CASA = [
+    ['alquilo', 'Alquilo', ['alq']],
+    ['propia', 'Es mía', []],
+    ['familia', 'Vivo con mi familia', []],
+  ];
+  const MENSUALES = [
+    'alq',
+    'exp',
+    'luz',
+    'gas',
+    'agua',
+    'net',
+    'prep',
+    'seg',
+    'sus',
+    'club',
+    'educ',
+    'cuotas',
+  ];
+  const DIARIO = [
+    'sup',
+    'verd',
+    'deliv',
+    'trans',
+    'salud',
+    'ropa',
+    'sal',
+    'vac',
+    'reg',
+    'hijo',
+    'masc',
+    'mueb',
+    'don',
+    'ahorro',
+  ];
+  const RESPUESTAS = {
+    ingresos: ['sueldo'],
+    casa: '',
+    mensuales: ['luz', 'gas', 'agua', 'net'],
+    montos: {},
+    diario: ['sup', 'trans', 'salud', 'ropa', 'sal', 'reg'],
+  };
+  const NOMBRES = {
+    facu: 'Sueldo',
+    part: 'Pacientes particulares',
+    club: 'Club o gimnasio',
+    hijo: 'Hijos',
+  };
+  const GRUPOS = {
+    'Otros trabajos': 'Ingresos',
+    'Hijos y regalos': 'Familia y regalos',
+    'Club y comunidad': 'Club y donaciones',
+  };
+  const RAPIDOS = [
+    'part',
+    'os',
+    'facu',
+    'indep',
+    'jub',
+    'alqin',
+    'ayuda',
+    'sup',
+    'deliv',
+    'trans',
+    'sal',
+    'salud',
+    'ropa',
+    'otro',
+  ];
+  function plan(answers = RESPUESTAS) {
+    const { ingresos = [], casa = '', mensuales = [], montos = {}, diario = [] } = answers;
+    const from = (list, options) =>
+      list.flatMap((id) => {
+        const o = options.find((x) => x[0] === id);
+        if (!o) throw Error('No existe esa respuesta.');
+        return o[2];
+      });
+    const chosen = [
+      ...from(ingresos, INGRESOS),
+      ...(casa ? from([casa], CASA) : []),
+      ...mensuales,
+      ...diario,
+    ];
+    for (const c of chosen)
+      if (!Object.hasOwn(Leer.C, c) || SOLO_MAMA.includes(c)) throw Error('Ese rubro no existe.');
+    const categories = Object.keys(Leer.C).filter((c) => chosen.includes(c) || SIEMPRE.includes(c));
+    const monthly = ['facu', 'jub', 'alqin', ...mensuales, ...(casa === 'alquilo' ? ['alq'] : [])];
+    const fijos = [...new Set(monthly)].filter((c) => categories.includes(c));
+    const income = RAPIDOS.filter((c) => categories.includes(c) && Leer.C[c][2]);
+    const spent = RAPIDOS.filter((c) => categories.includes(c) && !Leer.C[c][2]);
+    const first = income[0] === 'part' ? income.slice(0, 2) : income.slice(0, 1);
+    const rapidos = [...first, ...spent].slice(0, 3);
+    const amounts = {};
+    for (const [c, v] of Object.entries(montos))
+      if (fijos.includes(c) && Number.isSafeInteger(v) && v > 0) amounts[c] = v;
+    return { categories, fijos, rapidos, montos: amounts };
+  }
+  function general(book) {
+    const categories = book.categories || plan().categories;
+    return {
+      categories,
+      fijos: book.fijos || FIJOS.filter((c) => categories.includes(c)),
+      rapidos: book.rapidos || plan().rapidos,
+      montos: book.montos || {},
+      names: NOMBRES,
+      groups: GRUPOS,
+    };
+  }
+  const setup = (book) => (book.setup === 'general' ? general(book) : MAMA);
+  const fijos = (book) => setup(book).fijos;
+  const fresh = (book) =>
+    !book.setup &&
+    !book.entries.length &&
+    !book.bills.length &&
+    !book.statements.length &&
+    !book.rows.length &&
+    !Object.keys(book.rules).length;
+  function start(book, name, answers = RESPUESTAS) {
+    if (name === 'mama') {
+      book.setup = 'mama';
+      return;
+    }
+    if (name !== 'general') throw Error('No existe ese comienzo.');
+    Object.assign(book, plan(answers), { setup: 'general' });
+  }
   function empty(rules = {}) {
     return { entries: [], bills: [], statements: [], rows: [], rules: { ...rules } };
   }
@@ -39,7 +213,7 @@ const Cuaderno = (() => {
     if (!bill && !monthly && eligible.length === 1 && category !== 'sus') bill = eligible[0];
     // si alguna vez se dejó de repetir, solo vuelve si se escribe "mensual"
     const fijo =
-      FIJOS.includes(category) && !book.bills.some((b) => b.key === key && b.kind === kind);
+      fijos(book).includes(category) && !book.bills.some((b) => b.key === key && b.kind === kind);
     if ((monthly || fijo) && !bill) {
       bill = { id: uid(), key, label, name: billName, category, kind, start: month(date) };
       book.bills.push(bill);
@@ -75,11 +249,19 @@ const Cuaderno = (() => {
   // fijos que todavía no se anotaron nunca: se esperan desde el mes actual, sin importe
   function probables(book, period, current) {
     if (period < current) return [];
-    return FIJOS.filter(
-      (c) =>
-        !book.bills.some((b) => b.category === c) &&
-        !book.entries.some((e) => e.category === c && month(e.date) === period),
-    ).map((c) => ({ id: c, category: c, kind: Leer.C[c][2] ? 'income' : 'expense', name: '' }));
+    return fijos(book)
+      .filter(
+        (c) =>
+          !book.bills.some((b) => b.category === c) &&
+          !book.entries.some((e) => e.category === c && month(e.date) === period),
+      )
+      .map((c) => ({
+        id: c,
+        category: c,
+        kind: Leer.C[c][2] ? 'income' : 'expense',
+        name: '',
+        amount: setup(book).montos?.[c],
+      }));
   }
   function stop(book, id, period) {
     const bill = book.bills.find((b) => b.id === id);
@@ -196,6 +378,10 @@ const Cuaderno = (() => {
     '|' +
     (row.signedAmount > 0);
   function guess(book, row) {
+    const c = guessAny(book, row);
+    return c && c !== 'pending' && !setup(book).categories.includes(c) ? 'pending' : c;
+  }
+  function guessAny(book, row) {
     const income = row.signedAmount > 0,
       text = Leer.key(row.description);
     const rule = book.rules[bankRule(row)] ?? book.rules[bankRule(row).split('|')[0]];
@@ -211,6 +397,7 @@ const Cuaderno = (() => {
     if (!income && /pull (and )?bear|grimoldi|\bzara\b/.test(text)) return 'ropa';
     if (!income && /extraccion|cajero/.test(text)) return 'efvo';
     const category = Leer.cats(text)[0];
+    if (category === 'os' && !income) return 'prep';
     return category && !!Leer.C[category][2] === income ? category : 'pending';
   }
   function record(book, row, decision) {
@@ -278,6 +465,20 @@ const Cuaderno = (() => {
   }
   return {
     FIJOS,
+    MAMA,
+    SOLO_MAMA,
+    SIEMPRE,
+    INGRESOS,
+    CASA,
+    MENSUALES,
+    DIARIO,
+    RESPUESTAS,
+    NOMBRES,
+    plan,
+    setup,
+    fijos,
+    fresh,
+    start,
     probables,
     stop,
     sameBill,
