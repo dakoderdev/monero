@@ -1,7 +1,7 @@
 node_modules/
 package-lock.json
 borrador/vendor/
-# Las páginas y el texto quedan como están por ahora; esta pasada es solo el JavaScript
-*.html
+# Borrador viejo: la app no lo usa
+borrador/borrador-1.html
 *.md
 *.csv
