@@ -8,12 +8,12 @@
     <style>
       @font-face {
         font-family: Inter;
-        src: url(inter.woff2) format("woff2");
+        src: url(inter.woff2) format('woff2');
         font-weight: 400 600;
       }
       @font-face {
         font-family: Puntos;
-        src: url(puntos.ttf) format("truetype");
+        src: url(puntos.ttf) format('truetype');
         font-display: block;
       }
       * {
@@ -29,7 +29,7 @@
           system-ui,
           sans-serif;
         color: #0d0f0e;
-        background: #E5F2EB;
+        background: #e5f2eb;
         font-variant-numeric: tabular-nums;
       }
       main {
@@ -70,7 +70,7 @@
         border-radius: 999px;
         color: #4d524f;
       }
-      .seg [aria-pressed="true"] {
+      .seg [aria-pressed='true'] {
         background: #0d0f0e;
         color: #fff;
         font-weight: 500;
@@ -205,7 +205,7 @@
         color: #4d524f;
         transition: transform 0.15s;
       }
-      .r[aria-expanded="true"] svg {
+      .r[aria-expanded='true'] svg {
         transform: rotate(180deg);
       }
       button.r:hover {
@@ -540,7 +540,7 @@
       .rapidos button:hover {
         background: #cecece;
       }
-      .rapidos [aria-pressed="true"] {
+      .rapidos [aria-pressed='true'] {
         background: #171a18;
         color: #fff;
       }
@@ -554,8 +554,8 @@
         min-height: calc(100svh - 144px - env(safe-area-inset-bottom));
       }
       /* el lugar del botón se guarda aunque no esté, para que la cifra no salte al escribir */
-      #anotar:has(#nuevo:not([hidden]) [type="submit"][hidden]):has(#up[hidden])::after {
-        content: "";
+      #anotar:has(#nuevo:not([hidden]) [type='submit'][hidden]):has(#up[hidden])::after {
+        content: '';
         height: 88px;
       }
       #volver {
@@ -594,24 +594,24 @@
         min-height: 56px;
         border-top: 1px solid #c6c6c6;
       }
-      .campo input:not([type="checkbox"]) {
+      .campo input:not([type='checkbox']) {
         min-width: 0;
         height: 44px;
         text-align: right;
         cursor: text;
       }
-      .campo input[name="que"] {
+      .campo input[name='que'] {
         flex: 1;
         padding: 0 12px;
         background: #cddfd7;
         text-align: left;
       }
-      .campo [type="checkbox"] {
+      .campo [type='checkbox'] {
         width: 24px;
         height: 24px;
         accent-color: #0d0f0e;
       }
-      #nuevo [type="submit"] {
+      #nuevo [type='submit'] {
         display: block;
         width: 100%;
         min-height: 56px;
@@ -621,7 +621,7 @@
         color: #fff;
         font-weight: 500;
       }
-      #nuevo [type="submit"]:hover {
+      #nuevo [type='submit']:hover {
         background: #2c302e;
       }
       .nada {
@@ -644,7 +644,7 @@
       .q .otra:hover {
         background: #cecece;
       }
-      .chips [aria-pressed="true"] {
+      .chips [aria-pressed='true'] {
         background: #171a18;
         color: #fff;
       }
@@ -669,7 +669,7 @@
         stroke-linecap: round;
         stroke-linejoin: round;
       }
-      .abre[aria-expanded="true"] svg {
+      .abre[aria-expanded='true'] svg {
         transform: rotate(180deg);
       }
       summary {
@@ -711,11 +711,11 @@
         background: #d9d9d9;
         text-align: left;
       }
-      .parte[aria-pressed="true"] {
+      .parte[aria-pressed='true'] {
         background: #171a18;
         color: #fff;
       }
-      #rev .parte[aria-pressed="true"] small {
+      #rev .parte[aria-pressed='true'] small {
         color: #d5dad7;
       }
       #dolar input {
@@ -816,7 +816,7 @@
       }
       #up,
       .q .si,
-      .seg [aria-pressed="true"] {
+      .seg [aria-pressed='true'] {
         font-weight: 500;
         letter-spacing: -0.02em;
       }
@@ -850,10 +850,10 @@
         background: #cddfd7;
         cursor: text;
       }
-      #reparto [data-k="name"] {
+      #reparto [data-k='name'] {
         flex: 1;
       }
-      #reparto [data-k="amount"] {
+      #reparto [data-k='amount'] {
         width: 140px;
         text-align: right;
       }
@@ -868,7 +868,7 @@
         justify-content: space-between;
         margin: 8px 0 12px;
       }
-      #reparto [type="submit"] {
+      #reparto [type='submit'] {
         height: 48px;
         padding: 0 24px;
         margin-right: 20px;
@@ -957,7 +957,7 @@
       .col:hover span {
         background: #cddfd7;
       }
-      .col[aria-pressed="true"] span {
+      .col[aria-pressed='true'] span {
         background: #0d0f0e;
         color: #fff;
       }
@@ -1119,15 +1119,33 @@
       .q .monto {
         --fundido: 18px;
         mask-image:
-          linear-gradient(to right, transparent, #000 var(--fundido), #000 calc(100% - var(--fundido)), transparent),
-          linear-gradient(to bottom, transparent, #000 var(--fundido), #000 calc(100% - var(--fundido)), transparent);
+          linear-gradient(
+            to right,
+            transparent,
+            #000 var(--fundido),
+            #000 calc(100% - var(--fundido)),
+            transparent
+          ),
+          linear-gradient(
+            to bottom,
+            transparent,
+            #000 var(--fundido),
+            #000 calc(100% - var(--fundido)),
+            transparent
+          );
         mask-composite: intersect;
       }
       /* en el teléfono la grilla va de borde a borde: solo se funde arriba y abajo */
       @media (max-width: 520px) {
         .total {
           margin-inline: -20px;
-          mask-image: linear-gradient(to bottom, transparent, #000 var(--fundido), #000 calc(100% - var(--fundido)), transparent);
+          mask-image: linear-gradient(
+            to bottom,
+            transparent,
+            #000 var(--fundido),
+            #000 calc(100% - var(--fundido)),
+            transparent
+          );
         }
       }
       /* el encabezado del cuaderno es negro hasta los bordes de la pantalla y por arriba */
@@ -1146,7 +1164,13 @@
         padding-bottom: calc(20px + var(--baja));
         color: #e8ebe7;
         mask-image:
-          linear-gradient(to right, transparent, #000 var(--fundido), #000 calc(100% - var(--fundido)), transparent),
+          linear-gradient(
+            to right,
+            transparent,
+            #000 var(--fundido),
+            #000 calc(100% - var(--fundido)),
+            transparent
+          ),
           linear-gradient(to bottom, transparent, #000 var(--fundido));
       }
       @media (max-width: 520px) {
@@ -1193,7 +1217,7 @@
       .cabeza .seg button {
         color: #b4bab7;
       }
-      .cabeza .seg [aria-pressed="true"] {
+      .cabeza .seg [aria-pressed='true'] {
         background: #e8ebe7;
         color: #0d0f0e;
       }
@@ -1214,7 +1238,10 @@
         white-space: nowrap;
         font-size: clamp(13px, 4.1vw, 16px);
         /* halo negro: el texto se lee sobre los puntos encendidos */
-        text-shadow: 0 0 4px #0d0f0e, 0 0 8px #0d0f0e, 0 0 12px #0d0f0e;
+        text-shadow:
+          0 0 4px #0d0f0e,
+          0 0 8px #0d0f0e,
+          0 0 12px #0d0f0e;
       }
       /* el aviso cae sobre ese negro */
       .cuaderno .aviso {
@@ -1229,35 +1256,44 @@
         <button id="undo" hidden>Deshacer</button>
       </div>
       <div id="cuaderno">
-      <header class="cabeza">
-      <div class="top">
-        <div class="mes">
-          <button id="ant" aria-label="Anterior">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m15 5-7 7 7 7" />
-            </svg></button
-          ><span id="mes"></span
-          ><button id="sig" aria-label="Siguiente">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m9 5 7 7-7 7" />
-            </svg>
-          </button>
-        </div>
-        <div class="seg" role="group" aria-label="Ver por">
-          <button data-v="semana" aria-pressed="false">Semana</button
-          ><button data-v="mes" aria-pressed="true">Mes</button>
-        </div>
-      </div>
-      <p class="total" id="total"></p>
-      <div class="io">
-        <span>Entró <b class="in" id="in"></b><svg class="in" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></svg></span
-        ><span>Salió <b id="out"></b><svg class="out" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></svg></span>
-      </div>
-      </header>
-      <button id="later" hidden></button>
-      <div class="pend" id="pend"></div>
-      <div class="pend" id="mensuales"></div>
-      <div id="list"></div>
+        <header class="cabeza">
+          <div class="top">
+            <div class="mes">
+              <button id="ant" aria-label="Anterior">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m15 5-7 7 7 7" />
+                </svg></button
+              ><span id="mes"></span
+              ><button id="sig" aria-label="Siguiente">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m9 5 7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+            <div class="seg" role="group" aria-label="Ver por">
+              <button data-v="semana" aria-pressed="false">Semana</button
+              ><button data-v="mes" aria-pressed="true">Mes</button>
+            </div>
+          </div>
+          <p class="total" id="total"></p>
+          <div class="io">
+            <span
+              >Entró <b class="in" id="in"></b
+              ><svg class="in" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m5 12 7-7 7 7" />
+                <path d="M12 19V5" /></svg></span
+            ><span
+              >Salió <b id="out"></b
+              ><svg class="out" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14" />
+                <path d="m19 12-7 7-7-7" /></svg
+            ></span>
+          </div>
+        </header>
+        <button id="later" hidden></button>
+        <div class="pend" id="pend"></div>
+        <div class="pend" id="mensuales"></div>
+        <div id="list"></div>
       </div>
       <div id="anotar" hidden>
         <form id="nuevo" autocomplete="off" novalidate>
@@ -1267,7 +1303,11 @@
           <div class="caja">
             <span class="cifra"
               ><span aria-hidden="true">$</span
-              ><input name="importe" inputmode="decimal" placeholder="0" aria-label="Importe en pesos" /><span id="flecha" aria-hidden="true"></span
+              ><input
+                name="importe"
+                inputmode="decimal"
+                placeholder="0"
+                aria-label="Importe en pesos" /><span id="flecha" aria-hidden="true"></span
             ></span>
           </div>
           <div id="rubro" role="group" aria-label="Qué fue"></div>
@@ -1275,15 +1315,22 @@
             <h2 id="que-es"></h2>
             <label class="campo" hidden><span>¿Qué fue?</span><input name="que" /></label>
             <div class="rapidos" role="group" aria-label="Fecha">
-              <button type="button" data-dia="0">Hoy</button><button type="button" data-dia="-1">Ayer</button>
+              <button type="button" data-dia="0">Hoy</button
+              ><button type="button" data-dia="-1">Ayer</button>
             </div>
             <label class="campo"><span>Fecha</span><input name="fecha" type="date" /></label>
-            <label class="campo" hidden><span>Se repite todos los meses</span><input name="mensual" type="checkbox" /></label>
+            <label class="campo" hidden
+              ><span>Se repite todos los meses</span><input name="mensual" type="checkbox"
+            /></label>
           </div>
           <button type="submit"></button>
         </form>
         <form id="reparto" hidden></form>
-        <button id="up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14" /></svg>Subir extracto del banco</button>
+        <button id="up">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16V4m-5 5 5-5 5 5M5 20h14" /></svg
+          >Subir extracto del banco
+        </button>
       </div>
       <input type="file" id="file" accept=".csv,.xlsx,.pdf,.txt" hidden />
       <section id="grafico" hidden>
@@ -1294,8 +1341,17 @@
         <p id="r-frase" role="status"></p>
         <div id="r-meses">
           <p class="sentidos io">
-            <span>Entró <b class="in" id="r-in"></b><svg class="in" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></svg></span
-            ><span>Salió <b class="out" id="r-out"></b><svg class="out" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></svg></span>
+            <span
+              >Entró <b class="in" id="r-in"></b
+              ><svg class="in" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m5 12 7-7 7 7" />
+                <path d="M12 19V5" /></svg></span
+            ><span
+              >Salió <b class="out" id="r-out"></b
+              ><svg class="out" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14" />
+                <path d="m19 12-7 7-7-7" /></svg
+            ></span>
           </p>
           <div class="meses">
             <canvas id="r-grafico" aria-hidden="true"></canvas>
@@ -1309,11 +1365,18 @@
     </main>
     <nav id="tabs" aria-label="Secciones">
       <button type="button" data-tab="cuaderno" aria-current="page">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 8h4M4 12h4M4 16h4" /></svg>Cuaderno</button
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M8 3h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 8h4M4 12h4M4 16h4"
+          /></svg
+        >Cuaderno</button
       ><button type="button" data-tab="anotar">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Anotar</button
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg
+        >Anotar</button
       ><button type="button" data-tab="resumen">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11" /></svg>Resumen</button>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11" /></svg
+        >Resumen
+      </button>
     </nav>
     <script src="calendario.js"></script>
     <script src="leer.js"></script>
