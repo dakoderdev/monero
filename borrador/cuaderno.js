@@ -390,7 +390,8 @@ const Cuaderno = (() => {
     if (income && /^devolucion de impuestos/.test(text)) return 'otroin';
     if (!income && /^(impuesto de sellos|iva$|impuesto por gastar en dolares|db rg)/.test(text))
       return 'imp';
-    if (!income && row.extra) return 'hijo';
+    const extraCardsBelongToChildren = setup(book) === MAMA;
+    if (!income && row.extra && extraCardsBelongToChildren) return 'hijo';
     if (!income && /jetsmart|aerolineas|flybondi|despegar|booking|airbnb/.test(text)) return 'vac';
     if (!income && /pull (and )?bear|grimoldi|\bzara\b/.test(text)) return 'ropa';
     if (!income && /extraccion|cajero/.test(text)) return 'efvo';
