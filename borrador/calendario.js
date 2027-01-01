@@ -1,8 +1,13 @@
-(function(root) {
+(function (root) {
   const dayMs = 86400000;
   function iso(year, month, day) {
     const date = new Date(Date.UTC(year, month - 1, day));
-    if (date.getUTCFullYear() !== year || date.getUTCMonth() + 1 !== month || date.getUTCDate() !== day) return null;
+    if (
+      date.getUTCFullYear() !== year ||
+      date.getUTCMonth() + 1 !== month ||
+      date.getUTCDate() !== day
+    )
+      return null;
     return date.toISOString().slice(0, 10);
   }
   function today(now = new Date()) {
@@ -26,8 +31,7 @@
     }
     return iso(y === undefined ? year : y < 100 ? 2000 + y : y, m ?? month, d);
   }
-  const calendar = {iso, today, offset, monday, monthStart, explicit, dayMs};
+  const calendar = { iso, today, offset, monday, monthStart, explicit, dayMs };
   if (typeof module !== 'undefined') module.exports = calendar;
   else root.Calendario = calendar;
 })(this);
-
