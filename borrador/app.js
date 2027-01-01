@@ -1617,10 +1617,16 @@ async function empezar(name) {
     if (obListo) $('#inicio-titulo').focus({ preventScroll: true });
   }
 }
+function elegirCasa(casa) {
+  respuestas.casa = respuestas.casa === casa ? '' : casa;
+  const rentIsTickedAsMonthly = respuestas.mensuales.includes('alq');
+  if (respuestas.casa === 'alquilo' && !rentIsTickedAsMonthly)
+    respuestas.mensuales = [...respuestas.mensuales, 'alq'];
+}
 async function inicioClick(s) {
   if (subiendo) return;
   if (s.ingreso) respuestas.ingresos = toggle(respuestas.ingresos, s.ingreso);
-  else if (s.casa) respuestas.casa = respuestas.casa === s.casa ? '' : s.casa;
+  else if (s.casa) elegirCasa(s.casa);
   else if (s.mensual) respuestas.mensuales = toggle(respuestas.mensuales, s.mensual);
   else if (s.diario) respuestas.diario = toggle(respuestas.diario, s.diario);
   else if (s.ob === 'seguir' && obMama) return empezar('mama');

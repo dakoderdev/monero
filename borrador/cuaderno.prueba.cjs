@@ -360,7 +360,7 @@ test('the answers decide categories, monthly bills with amounts and quick button
   Cuaderno.start(book, 'general', {
     ingresos: ['pacientes', 'cuenta'],
     casa: 'alquilo',
-    mensuales: ['luz', 'prep'],
+    mensuales: ['luz', 'prep', 'alq'],
     montos: { alq: 50000000, luz: 4590000, sup: 100, gas: -5 },
     diario: ['sup', 'masc'],
   });
@@ -447,4 +447,12 @@ test("an additional card is only filed as the children's in Mum's setup", () => 
   assert.equal(Cuaderno.guess(mama, supermarketOnExtraCard), 'hijo');
   assert.equal(Cuaderno.guess(general, supermarketOnExtraCard), 'sup');
   assert.equal(Cuaderno.guess(generalWithChildren, supermarketOnExtraCard), 'sup');
+});
+
+test('renting only makes rent a monthly bill while it is ticked', () => {
+  const ticked = Cuaderno.plan({ casa: 'alquilo', mensuales: ['luz', 'alq'], diario: ['sup'] });
+  const unticked = Cuaderno.plan({ casa: 'alquilo', mensuales: ['luz'], diario: ['sup'] });
+  assert.deepEqual(Array.from(ticked.fijos), ['luz', 'alq']);
+  assert.deepEqual(Array.from(unticked.fijos), ['luz']);
+  assert.ok(unticked.categories.includes('alq'));
 });

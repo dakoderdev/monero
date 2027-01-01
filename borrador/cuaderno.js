@@ -143,7 +143,7 @@ const Cuaderno = (() => {
     for (const c of chosen)
       if (!Object.hasOwn(Leer.C, c) || SOLO_MAMA.includes(c)) throw Error('Ese rubro no existe.');
     const categories = Object.keys(Leer.C).filter((c) => chosen.includes(c) || SIEMPRE.includes(c));
-    const monthly = ['facu', 'jub', 'alqin', ...mensuales, ...(casa === 'alquilo' ? ['alq'] : [])];
+    const monthly = ['facu', 'jub', 'alqin', ...mensuales];
     const fijos = [...new Set(monthly)].filter((c) => categories.includes(c));
     const income = RAPIDOS.filter((c) => categories.includes(c) && Leer.C[c][2]);
     const spent = RAPIDOS.filter((c) => categories.includes(c) && !Leer.C[c][2]);
