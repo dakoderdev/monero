@@ -10,6 +10,65 @@ const Cuaderno = (() => {
   const month = (date) => date.slice(0, 7);
   // gastos que vuelven todos los meses aunque no se diga "mensual"
   const FIJOS = ['alq', 'exp', 'luz', 'agua', 'gas', 'inmo', 'cisi', 'club', 'hijosalq', 'facu'];
+  // con qué se arranca el cuaderno: lo de mamá tal cual, o algo general para cualquiera
+  const SETUPS = {
+    mama: {
+      categories: Object.keys(Leer.C),
+      fijos: FIJOS,
+      rapidos: ['part', 'os', 'sup'],
+      names: {},
+      groups: {},
+    },
+    general: {
+      categories: [
+        'facu',
+        'otroin',
+        'alq',
+        'exp',
+        'luz',
+        'agua',
+        'gas',
+        'seg',
+        'mueb',
+        'sup',
+        'verd',
+        'reg',
+        'salud',
+        'ropa',
+        'sus',
+        'sal',
+        'vac',
+        'club',
+        'don',
+        'imp',
+        'otro',
+        'efvo',
+      ],
+      fijos: ['alq', 'exp', 'luz', 'agua', 'gas'],
+      rapidos: ['facu', 'sup', 'sal'],
+      names: { facu: 'Sueldo' },
+      groups: {
+        'Otros trabajos': 'Trabajo',
+        'Hijos y regalos': 'Regalos',
+        'Club y comunidad': 'Club y donaciones',
+      },
+    },
+  };
+  // un cuaderno guardado antes de poder elegir es el de mamá
+  const setup = (book) => SETUPS[book.setup] || SETUPS.mama;
+  const fijos = (book) => setup(book).fijos;
+  // nada guardado y nada elegido: todavía no se eligió cómo empezar
+  const fresh = (book) =>
+    !book.setup &&
+    !book.entries.length &&
+    !book.bills.length &&
+    !book.statements.length &&
+    !book.rows.length &&
+    !Object.keys(book.rules).length;
+  function start(book, name) {
+    if (!Object.hasOwn(SETUPS, name)) throw Error('No existe ese comienzo.');
+    book.setup = name;
+  }
   function empty(rules = {}) {
     return { entries: [], bills: [], statements: [], rows: [], rules: { ...rules } };
   }
@@ -39,7 +98,7 @@ const Cuaderno = (() => {
     if (!bill && !monthly && eligible.length === 1 && category !== 'sus') bill = eligible[0];
     // si alguna vez se dejó de repetir, solo vuelve si se escribe "mensual"
     const fijo =
-      FIJOS.includes(category) && !book.bills.some((b) => b.key === key && b.kind === kind);
+      fijos(book).includes(category) && !book.bills.some((b) => b.key === key && b.kind === kind);
     if ((monthly || fijo) && !bill) {
       bill = { id: uid(), key, label, name: billName, category, kind, start: month(date) };
       book.bills.push(bill);
@@ -75,11 +134,13 @@ const Cuaderno = (() => {
   // fijos que todavía no se anotaron nunca: se esperan desde el mes actual, sin importe
   function probables(book, period, current) {
     if (period < current) return [];
-    return FIJOS.filter(
-      (c) =>
-        !book.bills.some((b) => b.category === c) &&
-        !book.entries.some((e) => e.category === c && month(e.date) === period),
-    ).map((c) => ({ id: c, category: c, kind: Leer.C[c][2] ? 'income' : 'expense', name: '' }));
+    return fijos(book)
+      .filter(
+        (c) =>
+          !book.bills.some((b) => b.category === c) &&
+          !book.entries.some((e) => e.category === c && month(e.date) === period),
+      )
+      .map((c) => ({ id: c, category: c, kind: Leer.C[c][2] ? 'income' : 'expense', name: '' }));
   }
   function stop(book, id, period) {
     const bill = book.bills.find((b) => b.id === id);
@@ -195,7 +256,12 @@ const Cuaderno = (() => {
       .trim() +
     '|' +
     (row.signedAmount > 0);
+  // lo que el cuaderno no usa no se sugiere: queda para preguntar
   function guess(book, row) {
+    const c = guessAny(book, row);
+    return c && c !== 'pending' && !setup(book).categories.includes(c) ? 'pending' : c;
+  }
+  function guessAny(book, row) {
     const income = row.signedAmount > 0,
       text = Leer.key(row.description);
     const rule = book.rules[bankRule(row)] ?? book.rules[bankRule(row).split('|')[0]];
@@ -278,6 +344,11 @@ const Cuaderno = (() => {
   }
   return {
     FIJOS,
+    SETUPS,
+    setup,
+    fijos,
+    fresh,
+    start,
     probables,
     stop,
     sameBill,

@@ -272,3 +272,72 @@ test('fixed bills are expected without amounts until noted or stopped', () => {
   for (const c of names('2026-12'))
     assert.equal(Leer.leer(Leer.C[c][0] + ' 100', { today: '2026-12-31' })[0].c, c);
 });
+
+test('a new notebook waits for a choice; a saved one is Mum’s and never asks', () => {
+  assert.equal(Cuaderno.fresh(Cuaderno.empty()), true);
+  // reglas viejas del navegador: ya es el cuaderno de mamá
+  assert.equal(Cuaderno.fresh(Cuaderno.empty({ 'b osde|true': 'os' })), false);
+  const saved = Cuaderno.empty();
+  note(saved);
+  const reopened = structuredClone(saved);
+  assert.equal(Cuaderno.fresh(reopened), false);
+  assert.equal(reopened.setup, undefined);
+  assert.equal(Cuaderno.setup(reopened), Cuaderno.SETUPS.mama);
+  assert.equal(reopened.entries.length, 1);
+  const chosen = Cuaderno.empty();
+  Cuaderno.start(chosen, 'general');
+  assert.equal(Cuaderno.fresh(structuredClone(chosen)), false);
+  assert.throws(() => Cuaderno.start(Cuaderno.empty(), 'otro'));
+});
+
+test('Mum’s setup is exactly what the app had before', () => {
+  const book = Cuaderno.empty();
+  Cuaderno.start(book, 'mama');
+  const mama = Cuaderno.setup(book);
+  assert.deepEqual(Array.from(mama.categories), Object.keys(Leer.C));
+  assert.equal(Cuaderno.fijos(book), Cuaderno.FIJOS);
+  assert.deepEqual(Array.from(mama.rapidos), ['part', 'os', 'sup']);
+  assert.deepEqual({ ...mama.names }, {});
+  assert.deepEqual({ ...mama.groups }, {});
+});
+
+test('starting from scratch has nothing specific to Mum', () => {
+  const book = Cuaderno.empty();
+  Cuaderno.start(book, 'general');
+  const general = Cuaderno.setup(book);
+  for (const c of ['os', 'part', 'horas', 'cisi', 'inmo', 'hijosalq', 'hijo', 'shab'])
+    assert.ok(!general.categories.includes(c), c);
+  assert.equal(general.names.facu, 'Sueldo');
+  for (const c of [...general.rapidos, ...general.fijos]) assert.ok(general.categories.includes(c));
+  assert.deepEqual(
+    Array.from(Cuaderno.probables(book, '2026-12', '2026-12'), (b) => b.category),
+    ['alq', 'exp', 'luz', 'agua', 'gas'],
+  );
+  // el club no se repite solo si no se dice "mensual"
+  note(book, { date: '2026-12-01', category: 'club', kind: 'expense' });
+  assert.equal(Cuaderno.due(book, '2027-01').length, 0);
+  note(book, { date: '2026-12-02', category: 'luz', kind: 'expense' });
+  assert.deepEqual(
+    Array.from(Cuaderno.due(book, '2027-01'), (b) => b.category),
+    ['luz'],
+  );
+});
+
+test('a bank statement never suggests a category the notebook does not use', () => {
+  const rows = [
+    { description: 'OSDE PRESTACIONES', signedAmount: 5000000 },
+    { description: 'COMERCIO', signedAmount: -300000, extra: true },
+    { description: 'CARREFOUR', signedAmount: -300000 },
+  ];
+  const mama = Cuaderno.empty(),
+    general = Cuaderno.empty();
+  Cuaderno.start(general, 'general');
+  assert.deepEqual(
+    rows.map((r) => Cuaderno.guess(mama, r)),
+    ['os', 'hijo', 'sup'],
+  );
+  assert.deepEqual(
+    rows.map((r) => Cuaderno.guess(general, r)),
+    ['pending', 'pending', 'sup'],
+  );
+});

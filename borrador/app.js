@@ -12,7 +12,11 @@ const fmt = (date, options) =>
   new Date(date).toLocaleDateString('es-AR', { ...options, timeZone: 'UTC' });
 const dateText = (date) => fmt(date, { day: 'numeric', month: 'short', year: 'numeric' });
 const custom = (c) => c === 'otro' || c === 'otroin';
-const categoryName = (e) => (custom(e.category) && e.label ? e.label : C[e.category][0]);
+// el nombre de un rubro en este cuaderno: el comienzo general llama "Sueldo" al de facultad
+const catName = (c) => (state && Cuaderno.setup(book()).names[c]) || C[c][0];
+const groupName = (g) => (state && Cuaderno.setup(book()).groups[g]) || g;
+const inUse = (c) => !state || Cuaderno.setup(book()).categories.includes(c);
+const categoryName = (e) => (custom(e.category) && e.label ? e.label : catName(e.category));
 const billName = (b) => b.name || categoryName(b);
 const sum = (entries) => entries.reduce((total, e) => total + e.amount, 0);
 let undoTimer;
@@ -203,9 +207,9 @@ function grouped(list, chip) {
               .map(
                 ([name, cs]) =>
                   '<div class="grupo" role="group" aria-label="' +
-                  name +
+                  groupName(name) +
                   '"><span>' +
-                  name +
+                  groupName(name) +
                   '</span><div class="chips">' +
                   cs.map(chip).join('') +
                   '</div></div>',
@@ -217,7 +221,10 @@ function grouped(list, chip) {
 }
 function chips(k, { income, current, none, bills = [] }) {
   const list = Object.keys(C).filter(
-    (c) => (income === undefined || !!C[c][2] === income) && (c !== 'efvo' || c === current),
+    (c) =>
+      (inUse(c) || c === current) &&
+      (income === undefined || !!C[c][2] === income) &&
+      (c !== 'efvo' || c === current),
   );
   const chip = (c, text, bill = '') =>
     '<button type="button" data-para="' +
@@ -238,7 +245,7 @@ function chips(k, { income, current, none, bills = [] }) {
         bills.map((b) => chip(b.category, billName(b), b.id)).join('') +
         '</div>'
       : '') +
-    grouped(list, (c) => chip(c, C[c][0])) +
+    grouped(list, (c) => chip(c, catName(c))) +
     (none ? '<div class="chips">' + chip('', 'No contar') + '</div>' : '') +
     '</div>'
   );
@@ -248,8 +255,7 @@ let paso = 1,
   elegido = null,
   lista = false,
   mensual = null; // mensual: el que se está confirmando desde el cuaderno
-const RAPIDOS = ['part', 'os', 'sup'],
-  nuevo = $('#nuevo');
+const nuevo = $('#nuevo');
 // el importe es un campo común con la tipografía de puntos (puntos.ttf): cada columna mide 0,1 em
 const largo = (text) =>
   [...text].reduce((n, c) => n + (c === '.' ? 0.2 : c === ',' ? 0.3 : 0.6), 0);
@@ -326,7 +332,7 @@ function renderSave() {
 }
 function renderEntry() {
   const c = elegido;
-  const button = (x, text = C[x][0]) =>
+  const button = (x, text = catName(x)) =>
     '<button type="button" data-nuevo="' +
     x +
     '" aria-pressed="' +
@@ -335,7 +341,8 @@ function renderEntry() {
     esc(x === c && mensual ? mensual.name : text) +
     '</button>';
   // siempre tres y "Todos": llenan una grilla de dos por dos
-  const quick = c && !RAPIDOS.includes(c) ? [c, ...RAPIDOS.slice(0, 2)] : RAPIDOS;
+  const rapidos = state ? Cuaderno.setup(book()).rapidos : [];
+  const quick = c && !rapidos.includes(c) ? [c, ...rapidos.slice(0, 2)] : rapidos;
   const toggle =
     '<button type="button" class="abre" data-lista aria-expanded="' +
     lista +
@@ -349,7 +356,7 @@ function renderEntry() {
       toggle +
       '</div><div class="rubros">' +
       grouped(
-        Object.keys(C).filter((x) => x !== 'efvo' && x !== 'imp'),
+        Object.keys(C).filter((x) => x !== 'efvo' && x !== 'imp' && inUse(x)),
         (x) => button(x),
       ) +
       '</div>'
@@ -357,10 +364,10 @@ function renderEntry() {
       quick.map((x) => button(x, x === 'part' ? 'Paciente' : undefined)).join('') +
       toggle +
       '</div>';
-  $('#que-es').textContent = c ? mensual?.name || C[c][0] : '';
+  $('#que-es').textContent = c ? mensual?.name || catName(c) : '';
   nuevo.que.parentElement.hidden = !c || !custom(c) || !!mensual;
   // los fijos ya se repiten solos
-  nuevo.mensual.parentElement.hidden = !c || !!mensual || Cuaderno.FIJOS.includes(c);
+  nuevo.mensual.parentElement.hidden = !c || !!mensual || Cuaderno.fijos(book()).includes(c);
   $('#rubro').hidden = nuevo.importe.readOnly = paso === 2;
   $('#paso2').hidden = $('#volver').hidden = paso === 1;
   renderAmount();
@@ -434,7 +441,7 @@ nuevo.onsubmit = async (event) => {
   ) {
     anchor = date;
     draw();
-    hint('Anotado: ' + (bill?.name || name || C[c][0]) + ' ' + moneyText(amount), true);
+    hint('Anotado: ' + (bill?.name || name || catName(c)) + ' ' + moneyText(amount), true);
     resetEntry();
     scrollTo(0, 0); // sin foco en el importe: en el teléfono volvería a abrir el teclado
   }
@@ -615,7 +622,7 @@ function chart() {
                 '<li><b>' +
                 percent(v, expense) +
                 '</b><span>' +
-                name +
+                groupName(name) +
                 '</span><small>' +
                 moneyText(v) +
                 '</small>' +
@@ -632,8 +639,10 @@ function chart() {
 }
 function showTab(name = tab) {
   tab = name;
-  // mientras se contesta el extracto no hay otra cosa en pantalla
-  const asking = !!review || !!$('#dolar');
+  // al empezar, y mientras se contesta el extracto, no hay otra cosa en pantalla
+  const inicio = !!state && Cuaderno.fresh(book());
+  $('#inicio').hidden = !inicio;
+  const asking = inicio || !!review || !!$('#dolar');
   for (const id of ['cuaderno', 'anotar']) $('#' + id).hidden = asking || tab !== id;
   $('#grafico').hidden = asking || tab !== 'resumen';
   $('#tabs').hidden = asking;
@@ -784,7 +793,7 @@ function suggestion(r) {
     known = Object.hasOwn(book().rules, rule),
     g = Cuaderno.guess(book(), r),
     day = new Date(r.date).getUTCDay();
-  if (g === 'sup' && !known && (day === 4 || day === 5)) return 'shab';
+  if (g === 'sup' && !known && (day === 4 || day === 5) && inUse('shab')) return 'shab';
   if (g !== 'pending') return null;
   const past = generic(r)
     ? null
@@ -794,7 +803,11 @@ function suggestion(r) {
   const e = past && book().entries.find((e) => e.id === past.entryId);
   if (e) return e.category;
   const s = session();
-  return r.signedAmount > 0 && s && r.signedAmount % s === 0 && r.signedAmount <= s * 6
+  return inUse('part') &&
+    r.signedAmount > 0 &&
+    s &&
+    r.signedAmount % s === 0 &&
+    r.signedAmount <= s * 6
     ? 'part'
     : '';
 }
@@ -1088,7 +1101,7 @@ function askDollar(name, t) {
   $('#dolar input').focus();
 }
 async function load(file) {
-  if (busy || review || !state) return;
+  if (busy || review || !state || Cuaderno.fresh(book())) return;
   busy = true;
   hint('Leyendo ' + file.name);
   $('#rev').innerHTML = '';
@@ -1222,6 +1235,14 @@ document.addEventListener('click', async (event) => {
   const b = event.target.closest('button');
   if (!b || busy || !state) return;
   const s = b.dataset;
+  if (s.inicio) {
+    if (await commit((next) => Cuaderno.start(next, s.inicio))) {
+      resetEntry();
+      showTab();
+      draw();
+    }
+    return;
+  }
   if (s.masHijo !== undefined) {
     shares.push({ name: '', amount: '' });
     renderShares();
@@ -1375,7 +1396,7 @@ document.addEventListener('click', async (event) => {
       id: bill?.id,
       period,
       label: bill?.label || '',
-      name: bill ? billName(bill) : C[c][0],
+      name: bill ? billName(bill) : catName(c),
     };
     if (period !== today().slice(0, 7)) nuevo.fecha.value = period + '-01';
     renderEntry();
@@ -1407,6 +1428,8 @@ async function init() {
   try {
     db = await Cuaderno.openStore();
     state = await Cuaderno.transact(db, notebook, undefined, (existing) => existing || seed());
+    resetEntry();
+    showTab();
     draw();
     $('#up').disabled = false;
   } catch (e) {
