@@ -10,6 +10,10 @@ Read `PRODUCT.md` and `ROADMAP.md` first. These rules hold for every change, by 
 - Use plain, common words that anyone understands. No jargon, no abbreviations only one person knows.
 - When unsure, choose what works for a general user.
 
+## Code
+
+- No generated or explanatory comments. They go stale, contradict the code and mislead the next agent. Names should explain the code; if something needs explaining, rename it or make it simpler.
+
 ## Before building something people will see
 
 1. Research how two or three well-regarded apps solve the same thing, and cite them in the pull request.
