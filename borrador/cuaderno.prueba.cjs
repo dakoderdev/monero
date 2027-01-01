@@ -5,144 +5,270 @@ const path = require('node:path');
 const vm = require('node:vm');
 const Leer = require('./leer');
 const Calendario = require('./calendario');
-const read = file => fs.readFileSync(path.join(__dirname,file),'utf8');
-const {Cuaderno, table, movements, tarjeta, movimientosTarjeta} = vm.runInNewContext(
-  read('cuaderno.js') + '\n' + read('extracto.js') + '\n({Cuaderno,table,movements,tarjeta,movimientosTarjeta})',
-  {crypto:require('node:crypto').webcrypto, Leer, Calendario}
+const read = (file) => fs.readFileSync(path.join(__dirname, file), 'utf8');
+const { Cuaderno, table, movements, tarjeta, movimientosTarjeta } = vm.runInNewContext(
+  read('cuaderno.js') +
+    '\n' +
+    read('extracto.js') +
+    '\n({Cuaderno,table,movements,tarjeta,movimientosTarjeta})',
+  { crypto: require('node:crypto').webcrypto, Leer, Calendario },
 );
-const sample = movements(table(read('extracto-ejemplo.csv')),'2026-07-16');
-const note = (book, args = {}) => Cuaderno.entry(book,{
-  date:'2026-07-15', category:'part', kind:'income', amount:7000000, ...args
-});
+const sample = movements(table(read('extracto-ejemplo.csv')), '2026-07-16');
+const note = (book, args = {}) =>
+  Cuaderno.entry(book, {
+    date: '2026-07-15',
+    category: 'part',
+    kind: 'income',
+    amount: 7000000,
+    ...args,
+  });
 function importRows(book, batch, decisions) {
   book.statements.push(batch.statement);
   book.rows.push(...batch.rows);
-  for (const r of batch.rows) Cuaderno.record(book,r,decisions.get(r.id));
+  for (const r of batch.rows) Cuaderno.record(book, r, decisions.get(r.id));
 }
 test('three transfers, an explicitly chosen pair, and a reordered statement', () => {
   const book = Cuaderno.empty();
   const entry = note(book);
-  const found = sample.filter(x => x.a === 35000);
-  const batch = Cuaderno.prepare(book,'julio.csv',found);
+  const found = sample.filter((x) => x.a === 35000);
+  const batch = Cuaderno.prepare(book, 'julio.csv', found);
   const decisions = new Map();
-  const [proposal] = Cuaderno.candidates(book,batch.rows,decisions);
-  assert.equal(proposal.entryId,entry.id);
-  assert.equal(proposal.rows.length,3);
-  assert.equal(proposal.target,7000000);
-  const [separate,...linked] = batch.rows;
-  decisions.set(separate.id,{category:'part'});
-  for (const r of linked) decisions.set(r.id,{entryId:entry.id});
-  importRows(book,batch,decisions);
+  const [proposal] = Cuaderno.candidates(book, batch.rows, decisions);
+  assert.equal(proposal.entryId, entry.id);
+  assert.equal(proposal.rows.length, 3);
+  assert.equal(proposal.target, 7000000);
+  const [separate, ...linked] = batch.rows;
+  decisions.set(separate.id, { category: 'part' });
+  for (const r of linked) decisions.set(r.id, { entryId: entry.id });
+  importRows(book, batch, decisions);
   const reopened = structuredClone(book);
-  assert.equal(reopened.entries.reduce((s,e) => s+e.amount,0),10500000);
-  assert.equal(reopened.rows.filter(r => r.entryId === entry.id).length,2);
-  assert.equal(Cuaderno.prepare(reopened,'julio.csv',found.reverse()).previous.id,batch.statement.id);
-  const overlap = Cuaderno.prepare(reopened,'otra exportación.csv',found);
-  assert.equal(Cuaderno.candidates(reopened,overlap.rows,new Map()).length,3);
+  assert.equal(
+    reopened.entries.reduce((s, e) => s + e.amount, 0),
+    10500000,
+  );
+  assert.equal(reopened.rows.filter((r) => r.entryId === entry.id).length, 2);
+  assert.equal(
+    Cuaderno.prepare(reopened, 'julio.csv', found.reverse()).previous.id,
+    batch.statement.id,
+  );
+  const overlap = Cuaderno.prepare(reopened, 'otra exportación.csv', found);
+  assert.equal(Cuaderno.candidates(reopened, overlap.rows, new Map()).length, 3);
 });
 test('equal purchases are separate rows, reference numbers survive import, deferred and excluded rows survive', () => {
   const book = Cuaderno.empty();
-  const csv = 'Fecha;Descripción;Importe;Referencia\n02/08/2026;COMERCIO;-3200;001\n02/08/2026;COMERCIO;-3200;002';
-  const parsed = movements(table(csv),'2026-08-10');
-  const batch = Cuaderno.prepare(book,'banco.csv',parsed);
-  assert.notEqual(batch.rows[0].id,batch.rows[1].id);
-  const [a,b] = batch.rows;
-  importRows(book,batch,new Map([[a.id,{category:''}],[b.id,{category:'pending'}]]));
-  assert.equal(a.status,'excluded'); assert.equal(b.status,'pending'); assert.equal(book.entries.length,0);
-  assert.ok(Cuaderno.prepare(book,'banco.csv',parsed).previous);
-  const changed = movements(table(csv.replace('002','003')),'2026-08-10');
-  assert.ok(Cuaderno.prepare(book,'banco.csv',changed).statement);
-  Cuaderno.record(book,b,{category:'sup',remember:true});
-  assert.equal(book.entries[0].amount,320000);
-  Cuaderno.remove(book,b.entryId);
-  assert.equal(b.status,'pending');assert.equal(Cuaderno.guess(book,b),'sup');
+  const csv =
+    'Fecha;Descripción;Importe;Referencia\n02/08/2026;COMERCIO;-3200;001\n02/08/2026;COMERCIO;-3200;002';
+  const parsed = movements(table(csv), '2026-08-10');
+  const batch = Cuaderno.prepare(book, 'banco.csv', parsed);
+  assert.notEqual(batch.rows[0].id, batch.rows[1].id);
+  const [a, b] = batch.rows;
+  importRows(
+    book,
+    batch,
+    new Map([
+      [a.id, { category: '' }],
+      [b.id, { category: 'pending' }],
+    ]),
+  );
+  assert.equal(a.status, 'excluded');
+  assert.equal(b.status, 'pending');
+  assert.equal(book.entries.length, 0);
+  assert.ok(Cuaderno.prepare(book, 'banco.csv', parsed).previous);
+  const changed = movements(table(csv.replace('002', '003')), '2026-08-10');
+  assert.ok(Cuaderno.prepare(book, 'banco.csv', changed).statement);
+  Cuaderno.record(book, b, { category: 'sup', remember: true });
+  assert.equal(book.entries[0].amount, 320000);
+  Cuaderno.remove(book, b.entryId);
+  assert.equal(b.status, 'pending');
+  assert.equal(Cuaderno.guess(book, b), 'sup');
 });
 test('calendar dates agree across entry and statement at month and year boundaries', () => {
-  for (const [text,expected] of [['12/08/2027','2027-08-12'],['29/02/2028','2028-02-29'],['2025-12-31','2025-12-31']]) {
-    assert.equal(Leer.leer('super 50 '+text,{today:'2027-01-01'})[0].d,expected);
-    assert.equal(movements([['Fecha','Descripción','Importe'],[text,'SUPER','-50']],'2027-01-01')[0].d,expected);
+  for (const [text, expected] of [
+    ['12/08/2027', '2027-08-12'],
+    ['29/02/2028', '2028-02-29'],
+    ['2025-12-31', '2025-12-31'],
+  ]) {
+    assert.equal(Leer.leer('super 50 ' + text, { today: '2027-01-01' })[0].d, expected);
+    assert.equal(
+      movements(
+        [
+          ['Fecha', 'Descripción', 'Importe'],
+          [text, 'SUPER', '-50'],
+        ],
+        '2027-01-01',
+      )[0].d,
+      expected,
+    );
   }
-  assert.equal(Leer.leer('super 10 ayer',{today:'2027-01-01'})[0].d,'2026-12-31');
-  assert.equal(Calendario.monday('2027-01-01'),'2026-12-28');
-  assert.equal(Leer.leer('super 50 el 31/02/2028')[0].invalidDate,true);
-  assert.throws(() => movements([['Fecha','Descripción','Importe'],['31/02/2028','SUPER','-50']],'2027-01-01'));
+  assert.equal(Leer.leer('super 10 ayer', { today: '2027-01-01' })[0].d, '2026-12-31');
+  assert.equal(Calendario.monday('2027-01-01'), '2026-12-28');
+  assert.equal(Leer.leer('super 50 el 31/02/2028')[0].invalidDate, true);
+  assert.throws(() =>
+    movements(
+      [
+        ['Fecha', 'Descripción', 'Importe'],
+        ['31/02/2028', 'SUPER', '-50'],
+      ],
+      '2027-01-01',
+    ),
+  );
 });
 test('monthly items have distinct identities, variable amounts and one paid occurrence', () => {
   const book = Cuaderno.empty();
-  for (const name of ['gimnasio','netflix']) note(book,{kind:'expense',category:'otro',label:name,monthly:true});
-  const due = Cuaderno.due(book,'2026-08');
-  assert.equal(due.length,2);assert.equal(Cuaderno.due(book,'2026-08').length,2);
-  const gym = due.find(b => b.name === 'gimnasio');
-  const batch = Cuaderno.prepare(book,'agosto.csv',[{d:'2026-08-12',a:8340.35,inc:false,n:'DEBITO GYM'}]);
-  importRows(book,batch,new Map([[batch.rows[0].id,{category:'otro',billId:gym.id}]]));
-  assert.equal(book.entries.at(-1).amount,834035);
-  assert.equal(Cuaderno.due(book,'2026-08').length,1);
-  assert.equal(Cuaderno.due(book,'2026-09').length,2);
-  Cuaderno.remove(book,book.entries.at(-1).id);
-  assert.equal(Cuaderno.due(book,'2026-08').length,2);
+  for (const name of ['gimnasio', 'netflix'])
+    note(book, { kind: 'expense', category: 'otro', label: name, monthly: true });
+  const due = Cuaderno.due(book, '2026-08');
+  assert.equal(due.length, 2);
+  assert.equal(Cuaderno.due(book, '2026-08').length, 2);
+  const gym = due.find((b) => b.name === 'gimnasio');
+  const batch = Cuaderno.prepare(book, 'agosto.csv', [
+    { d: '2026-08-12', a: 8340.35, inc: false, n: 'DEBITO GYM' },
+  ]);
+  importRows(book, batch, new Map([[batch.rows[0].id, { category: 'otro', billId: gym.id }]]));
+  assert.equal(book.entries.at(-1).amount, 834035);
+  assert.equal(Cuaderno.due(book, '2026-08').length, 1);
+  assert.equal(Cuaderno.due(book, '2026-09').length, 2);
+  Cuaderno.remove(book, book.entries.at(-1).id);
+  assert.equal(Cuaderno.due(book, '2026-08').length, 2);
 });
 test('withdrawal is a transfer, typed debit remains an expense', () => {
   const book = Cuaderno.empty();
-  const batch = Cuaderno.prepare(book,'banco.csv',sample.filter(x => x.n.includes('CAJERO')));
+  const batch = Cuaderno.prepare(
+    book,
+    'banco.csv',
+    sample.filter((x) => x.n.includes('CAJERO')),
+  );
   const r = batch.rows[0];
-  importRows(book,batch,new Map([[r.id,{category:Cuaderno.guess(book,r)}]]));
-  note(book,{kind:'expense',category:'sup',amount:4000000});
-  assert.equal(book.entries.filter(e => e.kind === 'transfer')[0].amount,10000000);
-  assert.equal(book.entries.filter(e => e.kind === 'expense')[0].amount,4000000);
+  importRows(book, batch, new Map([[r.id, { category: Cuaderno.guess(book, r) }]]));
+  note(book, { kind: 'expense', category: 'sup', amount: 4000000 });
+  assert.equal(book.entries.filter((e) => e.kind === 'transfer')[0].amount, 10000000);
+  assert.equal(book.entries.filter((e) => e.kind === 'expense')[0].amount, 4000000);
 });
 // resumen inventado, con las mismas columnas que el de Visa Galicia
-function resumen({total = '85.000,00', base = '15000,00'} = {}) {
-  const row = (...cells) => Object.assign([cells.map(c => c[1]).join('  ')],{cells:cells.map(([x,s,end]) => ({x,s,end:end ?? x+s.length*5}))});
-  const p = s => [450,s,494], u = s => [555,s,580], head = [[23,'FECHA'],[88,'REFERENCIA'],[320,'CUOTA'],[365,'COMPROBANTE'],p('PESOS'),u('DÓLARES')];
-  return [row([330,'Consumidor Final']), row([40,'ANA PRUEBA']), row([240,'29-Oct-26'],[280,'11-Nov-26'],[330,'26-Nov-26'],[390,'04-Dic-26']),
-    row([39,'CONSOLIDADO'],p('PESOS'),u('DÓLARES')), row([86,'SALDO ANTERIOR'],p('50.000,00'),u('3,00')),
-    row([23,'02-11-26'],[86,'SU PAGO EN PESOS'],p('-50.000,00')), row([23,'02-11-26'],[86,'SU PAGO EN USD'],u('-3,00')),
-    row(...head), row([23,'14-06-26'],[74,'*'],[86,'TIENDA'],[325,'06/06'],[365,'001733'],p('30.000,00')),
-    row([86,'TARJETA 1111  Total Consumos de LUIS OTRO'],p('30.000,00'),u('0,00')),
-    row([23,'20-11-26'],[74,'K'],[86,'DISNEY PLUS'],[365,'104620'],p('50.500,00')),
-    row([23,'09-11-26'],[74,'K'],[86,'OPENAI *CHATGPT  in1UZCUSD'],[240,'10,00'],[365,'532606'],u('10,00')),
-    row([86,'TARJETA 2222  Total Consumos de ANITA PRUEBA OTRO'],p('50.500,00'),u('10,00')),
-    row([23,'26-11-26'],[86,'DB.RG 5617  30% ('],[164,base+' )'],p('4.500,00')), row([38,'TOTAL A PAGAR'],p(total),u('10,00'))];
+function resumen({ total = '85.000,00', base = '15000,00' } = {}) {
+  const row = (...cells) =>
+    Object.assign([cells.map((c) => c[1]).join('  ')], {
+      cells: cells.map(([x, s, end]) => ({ x, s, end: end ?? x + s.length * 5 })),
+    });
+  const p = (s) => [450, s, 494],
+    u = (s) => [555, s, 580],
+    head = [
+      [23, 'FECHA'],
+      [88, 'REFERENCIA'],
+      [320, 'CUOTA'],
+      [365, 'COMPROBANTE'],
+      p('PESOS'),
+      u('DÓLARES'),
+    ];
+  return [
+    row([330, 'Consumidor Final']),
+    row([40, 'ANA PRUEBA']),
+    row([240, '29-Oct-26'], [280, '11-Nov-26'], [330, '26-Nov-26'], [390, '04-Dic-26']),
+    row([39, 'CONSOLIDADO'], p('PESOS'), u('DÓLARES')),
+    row([86, 'SALDO ANTERIOR'], p('50.000,00'), u('3,00')),
+    row([23, '02-11-26'], [86, 'SU PAGO EN PESOS'], p('-50.000,00')),
+    row([23, '02-11-26'], [86, 'SU PAGO EN USD'], u('-3,00')),
+    row(...head),
+    row(
+      [23, '14-06-26'],
+      [74, '*'],
+      [86, 'TIENDA'],
+      [325, '06/06'],
+      [365, '001733'],
+      p('30.000,00'),
+    ),
+    row([86, 'TARJETA 1111  Total Consumos de LUIS OTRO'], p('30.000,00'), u('0,00')),
+    row([23, '20-11-26'], [74, 'K'], [86, 'DISNEY PLUS'], [365, '104620'], p('50.500,00')),
+    row(
+      [23, '09-11-26'],
+      [74, 'K'],
+      [86, 'OPENAI *CHATGPT  in1UZCUSD'],
+      [240, '10,00'],
+      [365, '532606'],
+      u('10,00'),
+    ),
+    row([86, 'TARJETA 2222  Total Consumos de ANITA PRUEBA OTRO'], p('50.500,00'), u('10,00')),
+    row([23, '26-11-26'], [86, 'DB.RG 5617  30% ('], [164, base + ' )'], p('4.500,00')),
+    row([38, 'TOTAL A PAGAR'], p(total), u('10,00')),
+  ];
 }
 test('card statement: columns, installments, dollars, extra cards and earlier payments', () => {
-  const t = tarjeta(resumen(),'2026-12-31'), found = movimientosTarjeta(t,t.dolar);
-  assert.equal(t.dolar,1500);
-  const book = Cuaderno.empty(), batch = Cuaderno.prepare(book,'visa.pdf',found);
-  note(book,{kind:'expense',category:'sus',label:'',billName:'disney',monthly:true,date:'2026-10-20',amount:4000000});
-  note(book,{kind:'expense',category:'sus',label:'',billName:'netflix',monthly:true,date:'2026-10-20',amount:900000});
-  const guesses = new Map(batch.rows.map(r => [r.id,{category:Cuaderno.guess(book,r)}]));
-  assert.deepEqual(Array.from(batch.rows,r => r.date+' '+guesses.get(r.id).category),
-    ['2026-11-02 ','2026-11-02 ','2026-11-26 hijo','2026-11-20 sus','2026-11-09 sus','2026-11-26 imp']);
-  importRows(book,batch,guesses);
-  assert.equal(book.entries.filter(e => e.date.startsWith('2026-11')).reduce((n,e) => n+e.amount,0),8500000+1500000);
-  assert.deepEqual(Array.from(Cuaderno.due(book,'2026-11'),b => b.name),['netflix']);
-  assert.equal(tarjeta(resumen({base:'1,00'}),'2026-12-31').dolar,null);
-  assert.throws(() => tarjeta(resumen({total:'85.000,01'}),'2026-12-31'),/no suman/);
-  assert.equal(tarjeta([['01/07/2026  SUPER  -50,00']],'2026-12-31'),null);
+  const t = tarjeta(resumen(), '2026-12-31'),
+    found = movimientosTarjeta(t, t.dolar);
+  assert.equal(t.dolar, 1500);
+  const book = Cuaderno.empty(),
+    batch = Cuaderno.prepare(book, 'visa.pdf', found);
+  note(book, {
+    kind: 'expense',
+    category: 'sus',
+    label: '',
+    billName: 'disney',
+    monthly: true,
+    date: '2026-10-20',
+    amount: 4000000,
+  });
+  note(book, {
+    kind: 'expense',
+    category: 'sus',
+    label: '',
+    billName: 'netflix',
+    monthly: true,
+    date: '2026-10-20',
+    amount: 900000,
+  });
+  const guesses = new Map(batch.rows.map((r) => [r.id, { category: Cuaderno.guess(book, r) }]));
+  assert.deepEqual(
+    Array.from(batch.rows, (r) => r.date + ' ' + guesses.get(r.id).category),
+    [
+      '2026-11-02 ',
+      '2026-11-02 ',
+      '2026-11-26 hijo',
+      '2026-11-20 sus',
+      '2026-11-09 sus',
+      '2026-11-26 imp',
+    ],
+  );
+  importRows(book, batch, guesses);
+  assert.equal(
+    book.entries.filter((e) => e.date.startsWith('2026-11')).reduce((n, e) => n + e.amount, 0),
+    8500000 + 1500000,
+  );
+  assert.deepEqual(
+    Array.from(Cuaderno.due(book, '2026-11'), (b) => b.name),
+    ['netflix'],
+  );
+  assert.equal(tarjeta(resumen({ base: '1,00' }), '2026-12-31').dolar, null);
+  assert.throws(() => tarjeta(resumen({ total: '85.000,01' }), '2026-12-31'), /no suman/);
+  assert.equal(tarjeta([['01/07/2026  SUPER  -50,00']], '2026-12-31'), null);
 });
 
 test('fixed bills repeat without saying so, until stopped', () => {
   const book = Cuaderno.empty();
-  note(book,{date:'2026-07-01', category:'luz', kind:'expense'});
-  note(book,{date:'2026-07-02', category:'sup', kind:'expense'});
-  assert.deepEqual(Array.from(Cuaderno.due(book,'2026-08'),b => b.category),['luz']);
-  note(book,{date:'2026-08-05', category:'luz', kind:'expense'});
-  assert.equal(Cuaderno.due(book,'2026-08').length,0);
+  note(book, { date: '2026-07-01', category: 'luz', kind: 'expense' });
+  note(book, { date: '2026-07-02', category: 'sup', kind: 'expense' });
+  assert.deepEqual(
+    Array.from(Cuaderno.due(book, '2026-08'), (b) => b.category),
+    ['luz'],
+  );
+  note(book, { date: '2026-08-05', category: 'luz', kind: 'expense' });
+  assert.equal(Cuaderno.due(book, '2026-08').length, 0);
   book.bills[0].end = '2026-09';
-  note(book,{date:'2026-10-01', category:'luz', kind:'expense'});
-  assert.equal(Cuaderno.due(book,'2026-11').length,0);
-  note(book,{date:'2026-11-01', category:'luz', kind:'expense', monthly:true});
-  assert.equal(Cuaderno.due(book,'2026-12').length,1);
+  note(book, { date: '2026-10-01', category: 'luz', kind: 'expense' });
+  assert.equal(Cuaderno.due(book, '2026-11').length, 0);
+  note(book, { date: '2026-11-01', category: 'luz', kind: 'expense', monthly: true });
+  assert.equal(Cuaderno.due(book, '2026-12').length, 1);
 });
 
 test('fixed bills are expected without amounts until noted or stopped', () => {
   const book = Cuaderno.empty();
-  const names = period => Array.from(Cuaderno.probables(book,period,'2026-12'),b => b.category);
+  const names = (period) =>
+    Array.from(Cuaderno.probables(book, period, '2026-12'), (b) => b.category);
   assert.ok(names('2026-12').includes('alq'));
-  assert.equal(names('2026-11').length,0);
-  Cuaderno.stop(book,'club','2026-12');
+  assert.equal(names('2026-11').length, 0);
+  Cuaderno.stop(book, 'club', '2026-12');
   assert.ok(!names('2027-01').includes('club'));
-  note(book,{date:'2026-12-03', category:'alq', kind:'expense'});
+  note(book, { date: '2026-12-03', category: 'alq', kind: 'expense' });
   assert.ok(!names('2026-12').includes('alq'));
-  for (const c of names('2026-12')) assert.equal(Leer.leer(Leer.C[c][0] + ' 100',{today:'2026-12-31'})[0].c,c);
+  for (const c of names('2026-12'))
+    assert.equal(Leer.leer(Leer.C[c][0] + ' 100', { today: '2026-12-31' })[0].c, c);
 });
