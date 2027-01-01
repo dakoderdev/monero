@@ -144,8 +144,7 @@ test('withdrawal is a transfer, typed debit remains an expense', () => {
   assert.equal(book.entries.filter((e) => e.kind === 'transfer')[0].amount, 10000000);
   assert.equal(book.entries.filter((e) => e.kind === 'expense')[0].amount, 4000000);
 });
-// resumen inventado, con las mismas columnas que el de Visa Galicia
-function resumen({ total = '85.000,00', base = '15000,00' } = {}) {
+function resumenDeTarjetaInventado({ total = '85.000,00', base = '15000,00' } = {}) {
   const row = (...cells) =>
     Object.assign([cells.map((c) => c[1]).join('  ')], {
       cells: cells.map(([x, s, end]) => ({ x, s, end: end ?? x + s.length * 5 })),
@@ -193,7 +192,7 @@ function resumen({ total = '85.000,00', base = '15000,00' } = {}) {
   ];
 }
 test('card statement: columns, installments, dollars, extra cards and earlier payments', () => {
-  const t = tarjeta(resumen(), '2026-12-31'),
+  const t = tarjeta(resumenDeTarjetaInventado(), '2026-12-31'),
     found = movimientosTarjeta(t, t.dolar);
   assert.equal(t.dolar, 1500);
   const book = Cuaderno.empty(),
@@ -237,8 +236,11 @@ test('card statement: columns, installments, dollars, extra cards and earlier pa
     Array.from(Cuaderno.due(book, '2026-11'), (b) => b.name),
     ['netflix'],
   );
-  assert.equal(tarjeta(resumen({ base: '1,00' }), '2026-12-31').dolar, null);
-  assert.throws(() => tarjeta(resumen({ total: '85.000,01' }), '2026-12-31'), /no suman/);
+  assert.equal(tarjeta(resumenDeTarjetaInventado({ base: '1,00' }), '2026-12-31').dolar, null);
+  assert.throws(
+    () => tarjeta(resumenDeTarjetaInventado({ total: '85.000,01' }), '2026-12-31'),
+    /no suman/,
+  );
   assert.equal(tarjeta([['01/07/2026  SUPER  -50,00']], '2026-12-31'), null);
 });
 

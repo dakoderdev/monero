@@ -1,6 +1,5 @@
 const Cuaderno = (() => {
-  // randomUUID no existe al abrir la app por IP (http): ahí se arma con getRandomValues
-  const uid = () =>
+  const uidTambienSinHttps = () =>
     crypto.randomUUID
       ? crypto.randomUUID()
       : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
@@ -8,7 +7,6 @@ const Cuaderno = (() => {
         ).join('');
   const cents = (pesos) => Math.round((pesos + Number.EPSILON) * 100);
   const month = (date) => date.slice(0, 7);
-  // gastos que vuelven todos los meses aunque no se diga "mensual"
   const FIJOS = ['alq', 'exp', 'luz', 'agua', 'gas', 'inmo', 'cisi', 'club', 'hijosalq', 'facu'];
   const RUBROS_MAMA = [
     'os',
@@ -202,7 +200,7 @@ const Cuaderno = (() => {
     },
   ) {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw Error('Revisá el importe.');
-    const item = { id: uid(), date, amount, currency: 'ARS', category, label, kind };
+    const item = { id: uidTambienSinHttps(), date, amount, currency: 'ARS', category, label, kind };
     const key = Leer.idOf(category, label);
     const eligible = book.bills.filter(
       (b) => b.key === key && b.kind === kind && (!b.end || month(date) < b.end),
@@ -211,11 +209,18 @@ const Cuaderno = (() => {
       ? book.bills.find((b) => b.id === billId)
       : eligible.find((b) => sameBill(category, b.name, billName));
     if (!bill && !monthly && eligible.length === 1 && category !== 'sus') bill = eligible[0];
-    // si alguna vez se dejó de repetir, solo vuelve si se escribe "mensual"
     const fijo =
       fijos(book).includes(category) && !book.bills.some((b) => b.key === key && b.kind === kind);
     if ((monthly || fijo) && !bill) {
-      bill = { id: uid(), key, label, name: billName, category, kind, start: month(date) };
+      bill = {
+        id: uidTambienSinHttps(),
+        key,
+        label,
+        name: billName,
+        category,
+        kind,
+        start: month(date),
+      };
       book.bills.push(bill);
     }
     if (
@@ -230,7 +235,6 @@ const Cuaderno = (() => {
     book.entries.push(item);
     return item;
   }
-  // Disney y Netflix comparten rubro pero son cuentas distintas; el banco escribe "DISNEY PLUS"
   function sameBill(category, a, b) {
     a = Leer.key(a);
     b = Leer.key(b);
@@ -246,7 +250,6 @@ const Cuaderno = (() => {
       (b) => b.start <= period && (!b.end || period < b.end) && !paid(book, b, period),
     );
   }
-  // fijos que todavía no se anotaron nunca: se esperan desde el mes actual, sin importe
   function probables(book, period, current) {
     if (period < current) return [];
     return fijos(book)
@@ -266,10 +269,9 @@ const Cuaderno = (() => {
   function stop(book, id, period) {
     const bill = book.bills.find((b) => b.id === id);
     if (bill) bill.end = period;
-    // dejar de repetir un probable se guarda como una cuenta ya terminada
     else
       book.bills.push({
-        id: uid(),
+        id: uidTambienSinHttps(),
         key: id,
         label: '',
         name: '',
@@ -297,9 +299,9 @@ const Cuaderno = (() => {
       (s) => s.source === source && s.fingerprint === fingerprint,
     );
     if (previous) return { previous, rows: [] };
-    const statement = { id: uid(), source, fingerprint };
+    const statement = { id: uidTambienSinHttps(), source, fingerprint };
     const rows = found.map((x) => ({
-      id: uid(),
+      id: uidTambienSinHttps(),
       statementId: statement.id,
       date: x.d,
       description: x.n,
@@ -314,7 +316,6 @@ const Cuaderno = (() => {
       throw Error('Revisá los importes del extracto.');
     return { statement, rows };
   }
-  // Each proposal consumes bank rows only after the user chooses it.
   function canReach(rows, target) {
     const reachable = new Set([0]);
     for (const r of rows) {
@@ -322,7 +323,6 @@ const Cuaderno = (() => {
       if (reachable.has(target - amount)) return true;
       for (const partial of [...reachable])
         if (partial + amount < target) reachable.add(partial + amount);
-      // On a very busy statement let the reviewer choose the rows directly.
       if (reachable.size > 2048) return true;
     }
     return false;
@@ -339,7 +339,6 @@ const Cuaderno = (() => {
           Math.abs(Date.parse(r.date) - Date.parse(e.date)) <= 3 * Calendario.dayMs,
       );
       if (evidence.length) {
-        // A second export can repeat individual parts of a previously reconciled note.
         for (const original of evidence.filter((r) => !r.duplicateOf)) {
           if (chosen.some((d) => d.duplicateOf === original.id)) continue;
           const copies = evidence.filter(
@@ -386,13 +385,12 @@ const Cuaderno = (() => {
       text = Leer.key(row.description);
     const rule = book.rules[bankRule(row)] ?? book.rules[bankRule(row).split('|')[0]];
     if (rule === '' || (Leer.C[rule] && !!Leer.C[rule][2] === income)) return rule;
-    // pagar la tarjeta no es un gasto nuevo: los gastos son sus consumos
     if (/^su pago/.test(text) || (!income && /pago tarjeta|(compra|venta) .*dolares/.test(text)))
       return '';
     if (income && /^devolucion de impuestos/.test(text)) return 'otroin';
     if (!income && /^(impuesto de sellos|iva$|impuesto por gastar en dolares|db rg)/.test(text))
       return 'imp';
-    if (!income && row.extra) return 'hijo'; // las tarjetas adicionales son de los hijos
+    if (!income && row.extra) return 'hijo';
     if (!income && /jetsmart|aerolineas|flybondi|despegar|booking|airbnb/.test(text)) return 'vac';
     if (!income && /pull (and )?bear|grimoldi|\bzara\b/.test(text)) return 'ropa';
     if (!income && /extraccion|cajero/.test(text)) return 'efvo';

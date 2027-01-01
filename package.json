@@ -3,7 +3,7 @@
   "private": true,
   "description": "Cuaderno de plata: la app vive en borrador/",
   "scripts": {
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/check-html-comments.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "node --test borrador/cuaderno.prueba.cjs && node borrador/leer.prueba.cjs",

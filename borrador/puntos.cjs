@@ -1,4 +1,3 @@
-// node puntos.cjs   Arma puntos.ttf: los mismos dibujos de DOT (importe.js) como tipografía de verdad
 const fs = require('node:fs'),
   path = require('node:path'),
   vm = require('node:vm');
@@ -6,7 +5,7 @@ const at = (f) => path.join(__dirname, f);
 const DOT = vm.runInNewContext(fs.readFileSync(at('importe.js'), 'utf8') + '\nDOT');
 const PASO = 100,
   RADIO = 48,
-  UPM = 1000; // un punto cada 0,1 em
+  UPM = 1000;
 const chars = [...'$,.0123456789↑↓'].sort((a, b) => a.charCodeAt(0) - b.charCodeAt(0));
 const u16 = (...v) => Buffer.from(v.flatMap((n) => [(n >> 8) & 255, n & 255]));
 const u32 = (...v) =>
@@ -24,8 +23,7 @@ function glyph(rows) {
     [...row].forEach((bit, x) => {
       if (bit !== '1') return;
       const cx = (x + 1) * PASO,
-        cy = (rows.length - 0.5 - y) * PASO; // medio punto de aire a cada lado
-      // ocho arcos: un punto sobre la curva y uno de control, en el sentido del reloj
+        cy = (rows.length - 0.5 - y) * PASO;
       contours.push(
         Array.from({ length: 16 }, (_, k) => {
           const a = (-k * Math.PI) / 8,
