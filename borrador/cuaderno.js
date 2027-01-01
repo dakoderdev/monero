@@ -57,7 +57,7 @@ const Cuaderno = (() => {
     ['pacientes', 'Atiendo pacientes', ['part', 'os']],
     ['alquileres', 'Alquileres que cobro', ['alqin']],
     ['jubilacion', 'Jubilación o pensión', ['jub']],
-    ['ayuda', 'Me pasan plata: familia, beca o ayuda', ['ayuda']],
+    ['ayuda', 'Familia, beca o ayuda', ['ayuda']],
   ];
   const CASA = [
     ['alquilo', 'Alquilo', ['alq']],
