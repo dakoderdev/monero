@@ -2,13 +2,19 @@
 <html lang="es-AR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d0f0e" />
     <title>monero</title>
     <style>
       @font-face {
         font-family: Inter;
         src: url(inter.woff2) format("woff2");
         font-weight: 400 600;
+      }
+      @font-face {
+        font-family: Puntos;
+        src: url(puntos.ttf) format("truetype");
+        font-display: block;
       }
       * {
         box-sizing: border-box;
@@ -29,7 +35,7 @@
       main {
         max-width: 560px;
         margin: 0 auto;
-        padding: 32px 20px 64px;
+        padding: 32px 20px calc(112px + env(safe-area-inset-bottom));
       }
       button,
       input,
@@ -84,6 +90,9 @@
       .mes button {
         width: 40px;
         height: 44px;
+      }
+      .mes svg {
+        display: block;
       }
       .mes button:disabled {
         opacity: 0.25;
@@ -160,36 +169,6 @@
       }
       .io .in {
         color: #006b47;
-      }
-      #txt {
-        display: block;
-        width: 100%;
-        height: 56px;
-        margin-top: 28px;
-        padding: 0 16px;
-        border: 0;
-        border-radius: 0;
-        background: #cddfd7;
-        cursor: text;
-        caret-color: #00b368;
-      }
-      #txt:focus {
-        border-color: #00b368;
-        outline: 2px solid #0d0f0e;
-      }
-      #txt::placeholder {
-        color: #4d524f;
-        opacity: 1;
-      }
-      #pre > div:not(.chips) {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        min-height: 44px;
-        color: #4d524f;
-      }
-      #pre .mal {
-        color: #ad1b21;
       }
       .hint,
       .pend {
@@ -326,17 +305,30 @@
         flex: 1;
       }
       #up {
-        display: block;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
         width: 100%;
-        min-height: 48px;
-        margin-top: 16px;
+        min-height: 56px;
+        margin-top: 32px;
         border-radius: 999px;
         background: #0d0f0e;
         color: #fff;
-        font-weight: 600;
+        font-weight: 500;
       }
-      #up:hover,
-      #pre > button:hover,
+      #up:hover {
+        background: #2c302e;
+      }
+      #up svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
       .q .si:hover {
         background: #2c302e;
       }
@@ -362,9 +354,6 @@
 
       #list[hidden],
       .pend[hidden] {
-        display: none;
-      }
-      body.uno :is(.top, .total, .io, #hint) {
         display: none;
       }
       .quedan {
@@ -450,9 +439,200 @@
         flex-wrap: wrap;
         gap: 8px;
       }
-      .r + .chips,
-      #pre .chips {
-        padding: 4px 0 16px 16px;
+      .rubros {
+        padding: 4px 0 16px;
+      }
+      .sentido {
+        margin: 16px 0 4px;
+        font-weight: 600;
+      }
+      .in:is(.sentido, h2 span) {
+        color: #006b47;
+      }
+      .out:is(.sentido, h2 span) {
+        color: #ad1b21;
+      }
+      .grupo {
+        padding: 12px 0 4px;
+      }
+      .sentido + .grupo {
+        padding-top: 4px;
+      }
+      .grupo > span {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 15px;
+        line-height: 20px;
+        color: #4d524f;
+      }
+      /* columnas iguales: la vista baja derecho */
+      .grupo .chips {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      }
+      .grupo .chips button {
+        min-height: 48px;
+        padding: 4px 10px;
+        font-size: 15px;
+        line-height: 18px;
+      }
+      /* el importe: un campo común, sin caja, con la tipografía de puntos */
+      .caja {
+        container-type: inline-size;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 132px;
+        margin: 0 -20px 16px;
+        padding: 0 32px;
+        cursor: text;
+      }
+      .cifra {
+        display: flex;
+        align-items: center;
+        font-family: Puntos;
+        font-size: min(120px, calc(100cqi / var(--largo, 1.3)));
+        line-height: 0.9;
+        letter-spacing: 0;
+      }
+      .cifra input {
+        /* todo el alto: el dedo no siempre cae justo sobre la cifra */
+        height: 132px;
+        cursor: text;
+        outline: none;
+        caret-color: #0d0f0e;
+      }
+      .cifra input::placeholder {
+        color: inherit;
+        opacity: 1;
+      }
+      .cifra:has(:placeholder-shown) > :not(#flecha) {
+        color: #8a938e;
+      }
+      #flecha:not(:empty) {
+        margin-left: 0.1em;
+      }
+      #flecha.in {
+        color: #006b47;
+      }
+      #flecha.out {
+        color: #ad1b21;
+      }
+      .caja:has(input:read-only) {
+        pointer-events: none;
+      }
+      /* mitades iguales, de borde a borde */
+      .rapidos {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .rapidos.una {
+        grid-template-columns: 1fr;
+      }
+      .rapidos button {
+        justify-content: center;
+        min-height: 52px;
+        padding: 0 12px;
+        border-radius: 999px;
+        background: #d9d9d9;
+      }
+      .rapidos button:hover {
+        background: #cecece;
+      }
+      .rapidos [aria-pressed="true"] {
+        background: #171a18;
+        color: #fff;
+      }
+      /* centrado en la pantalla; si no entra (lista abierta), arranca arriba */
+      #anotar {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: calc(100vh - 144px - env(safe-area-inset-bottom));
+        min-height: calc(100svh - 144px - env(safe-area-inset-bottom));
+      }
+      /* el lugar del botón se guarda aunque no esté, para que la cifra no salte al escribir */
+      #anotar:has(#nuevo:not([hidden]) [type="submit"][hidden]):has(#up[hidden])::after {
+        content: "";
+        height: 88px;
+      }
+      #volver {
+        position: absolute;
+        z-index: 1;
+        top: -12px;
+        left: -6px;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        min-height: 44px;
+        padding-right: 12px;
+      }
+      #volver svg {
+        width: 24px;
+        height: 24px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #paso2 h2 {
+        margin: 0 0 16px;
+        font-size: 20px;
+        text-align: center;
+      }
+      #paso2 .rapidos {
+        margin-bottom: 16px;
+      }
+      .campo {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        min-height: 56px;
+        border-top: 1px solid #c6c6c6;
+      }
+      .campo input:not([type="checkbox"]) {
+        min-width: 0;
+        height: 44px;
+        text-align: right;
+        cursor: text;
+      }
+      .campo input[name="que"] {
+        flex: 1;
+        padding: 0 12px;
+        background: #cddfd7;
+        text-align: left;
+      }
+      .campo [type="checkbox"] {
+        width: 24px;
+        height: 24px;
+        accent-color: #0d0f0e;
+      }
+      #nuevo [type="submit"] {
+        display: block;
+        width: 100%;
+        min-height: 56px;
+        margin-top: 32px;
+        border-radius: 999px;
+        background: #0d0f0e;
+        color: #fff;
+        font-weight: 500;
+      }
+      #nuevo [type="submit"]:hover {
+        background: #2c302e;
+      }
+      .nada {
+        margin-top: 32px;
+        color: #4d524f;
+      }
+      .nada button {
+        min-height: 44px;
+        color: #0d0f0e;
+        text-decoration: underline;
+        text-underline-offset: 3px;
       }
       .chips button {
         min-height: 44px;
@@ -492,9 +672,6 @@
       .abre[aria-expanded="true"] svg {
         transform: rotate(180deg);
       }
-      #pre .abre {
-        margin-right: auto;
-      }
       summary {
         display: flex;
         justify-content: space-between;
@@ -506,13 +683,6 @@
       }
       summary span {
         color: #4d524f;
-      }
-      #otro-cuaderno {
-        margin-top: 48px;
-      }
-      #switch {
-        color: inherit;
-        text-underline-offset: 3px;
       }
       body.over {
         background: #d9d9d9;
@@ -561,14 +731,34 @@
       #dolar {
         margin-top: 32px;
       }
-      .aviso {
+      .aviso:has(#hint:not(:empty)) {
+        position: sticky;
+        z-index: 3;
+        top: calc(12px + env(safe-area-inset-top));
         display: flex;
-        gap: 12px;
-        align-items: baseline;
-        margin-top: 12px;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        min-height: 48px;
+        margin: -12px 0 16px;
+        padding: 0 20px;
+        border-radius: 24px;
+        background: #0d0f0e;
       }
       .aviso .hint {
         margin: 0;
+        padding: 12px 0;
+        color: #fff;
+      }
+      .aviso .hint:empty {
+        padding: 0;
+      }
+      .aviso #undo {
+        min-height: 44px;
+        color: #2fd08c;
+      }
+      .aviso :focus-visible {
+        outline-color: #fff;
       }
       .sub .abre {
         width: auto;
@@ -598,26 +788,9 @@
         border-radius: 999px;
         background: #d9d9d9;
       }
-      #pre > button {
-        height: 48px;
-        margin-top: 8px;
-        padding: 0 20px;
-        border-radius: 999px;
-        background: #0d0f0e;
-        color: #fff;
-        font-weight: 600;
-      }
       #mensuales button {
         margin: 0;
         text-align: left;
-      }
-      @media (max-width: 520px) {
-        .top {
-          flex-wrap: wrap;
-        }
-        #pre > div {
-          flex-wrap: wrap;
-        }
       }
       /* Inter como la usa neon.com: poco peso y letras juntas */
       body {
@@ -642,7 +815,6 @@
         letter-spacing: -0.03em;
       }
       #up,
-      #pre > button,
       .q .si,
       .seg [aria-pressed="true"] {
         font-weight: 500;
@@ -665,35 +837,6 @@
         min-height: 44px;
         color: #4d524f;
         gap: 4px;
-      }
-      .dir {
-        display: grid;
-        place-items: center;
-        width: 32px;
-        height: 44px;
-        margin-right: -6px;
-      }
-      .dir svg {
-        width: 18px;
-        height: 18px;
-        fill: none;
-        stroke: currentColor;
-        stroke-width: 2;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
-      .dir.in {
-        color: #006b47;
-      }
-      .dir.out {
-        color: #ad1b21;
-      }
-      #pre > .chips {
-        padding-left: 0;
-      }
-      #pre > button:disabled {
-        opacity: 0.4;
-        cursor: default;
       }
       .parte-hijo {
         display: flex;
@@ -734,6 +877,243 @@
         color: #fff;
         font-weight: 500;
       }
+      /* resumen: compara meses. Sin el encabezado negro, para que no se confunda con el cuaderno */
+      #grafico h2 {
+        margin: 40px 0 12px;
+        font-size: 20px;
+        line-height: 28px;
+      }
+      #grafico #r-titulo {
+        margin: 0;
+        color: #4d524f;
+        font-size: 17px;
+        font-weight: 400;
+        line-height: 44px;
+        letter-spacing: -0.01em;
+      }
+      #r-todo {
+        height: 44px;
+        padding: 0 16px;
+        border-radius: 999px;
+        background: #cddfd7;
+        font-size: 15px;
+      }
+      #r-todo:hover {
+        background: #c0d4cb;
+      }
+      #r-frase {
+        font-size: clamp(28px, 8.4vw, 40px);
+        line-height: 1.15;
+        letter-spacing: -0.04em;
+      }
+      .sentidos {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 20px;
+        margin-top: 8px;
+        color: #4d524f;
+        font-size: 15px;
+      }
+      /* entró y salió se dicen igual que en el cuaderno: mismo color y misma flecha */
+      .sentidos b.in {
+        color: #006b47;
+      }
+      .sentidos b.out {
+        color: #ad1b21;
+      }
+      /* cada mes es una franja que se toca entera */
+      .meses {
+        position: relative;
+        margin: 16px 0 0;
+      }
+      .meses canvas {
+        display: block;
+        width: 100%;
+        height: 144px;
+      }
+      .barras {
+        position: absolute;
+        inset: 0 0 -40px;
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+      #r-meses {
+        padding-bottom: 40px;
+      }
+      .col {
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+      }
+      .col span {
+        padding: 0 8px;
+        border-radius: 999px;
+        color: #4d524f;
+        font-size: 14px;
+        line-height: 32px;
+        text-transform: capitalize;
+        transition: background-color 0.15s;
+      }
+      .col:hover span {
+        background: #cddfd7;
+      }
+      .col[aria-pressed="true"] span {
+        background: #0d0f0e;
+        color: #fff;
+      }
+      .col:disabled {
+        cursor: default;
+      }
+      .col:disabled span {
+        background: none;
+        opacity: 0.6;
+      }
+      .tira {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .tira .hueco {
+        fill: none;
+        stroke: #0d0f0e;
+        stroke-width: 0.14;
+      }
+      .lados {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        margin-top: 12px;
+      }
+      .lados p {
+        white-space: nowrap;
+      }
+      .lados p + p {
+        text-align: right;
+      }
+      .lados b {
+        margin-right: 4px;
+        font-weight: 500;
+      }
+      .lados small {
+        display: block;
+        color: #4d524f;
+        font-size: 15px;
+      }
+      .fue {
+        padding: 0;
+        list-style: none;
+      }
+      .fue li {
+        display: grid;
+        grid-template-columns: 72px 1fr auto;
+        align-items: baseline;
+        padding: 8px 0 12px;
+        white-space: nowrap;
+      }
+      .fue svg {
+        grid-column: 1 / -1;
+        width: 100%;
+        height: auto;
+        margin-top: 4px;
+      }
+      .fue b {
+        font-size: 28px;
+        font-weight: 400;
+        line-height: 32px;
+        letter-spacing: -0.04em;
+      }
+      .fue small {
+        color: #4d524f;
+        font-size: 15px;
+      }
+      .lados i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        margin-right: 8px;
+        border-radius: 50%;
+      }
+      .lados i {
+        background: #0d0f0e;
+      }
+      .lados .hueco {
+        border: 1.7px solid #0d0f0e;
+        background: none;
+      }
+      /* teléfonos muy angostos: todo un poco más chico para que nada pase a otra línea */
+      @media (max-width: 374px) {
+        #grafico h2 {
+          font-size: 18px;
+        }
+        .lados {
+          gap: 8px;
+          font-size: 14px;
+        }
+        .lados i {
+          margin-right: 4px;
+        }
+        .lados b {
+          margin-right: 0;
+        }
+        .fue li {
+          grid-template-columns: 56px 1fr auto;
+        }
+        .fue b {
+          font-size: 24px;
+        }
+        .fue span {
+          font-size: 16px;
+        }
+      }
+      /* barra de pestañas flotante y traslúcida, como en iOS */
+      #tabs {
+        position: fixed;
+        z-index: 2;
+        left: 50%;
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        display: flex;
+        padding: 4px;
+        border: 1px solid rgb(255 255 255 / 0.7);
+        border-radius: 999px;
+        background: rgb(250 252 251 / 0.72);
+        -webkit-backdrop-filter: blur(20px) saturate(1.8);
+        backdrop-filter: blur(20px) saturate(1.8);
+        box-shadow: 0 8px 32px rgb(0 0 0 / 0.18);
+      }
+      #tabs button {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: min(104px, 29vw);
+        height: 54px;
+        border-radius: 999px;
+        font-size: 11px;
+        line-height: 14px;
+        font-weight: 500;
+      }
+      #tabs [aria-current] {
+        background: rgb(13 15 14 / 0.09);
+        color: #006b47;
+      }
+      #tabs svg {
+        width: 24px;
+        height: 24px;
+        margin-bottom: 2px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      @media (prefers-reduced-transparency: reduce) {
+        #tabs {
+          background: #fafcfb;
+          -webkit-backdrop-filter: none;
+          backdrop-filter: none;
+        }
+      }
       /* los bordes de la tarjeta se funden con el fondo. --fundido es el ancho */
       .total,
       .q .monto {
@@ -743,10 +1123,113 @@
           linear-gradient(to bottom, transparent, #000 var(--fundido), #000 calc(100% - var(--fundido)), transparent);
         mask-composite: intersect;
       }
+      /* en el teléfono la grilla va de borde a borde: solo se funde arriba y abajo */
+      @media (max-width: 520px) {
+        .total {
+          margin-inline: -20px;
+          mask-image: linear-gradient(to bottom, transparent, #000 var(--fundido), #000 calc(100% - var(--fundido)), transparent);
+        }
+      }
+      /* el encabezado del cuaderno es negro hasta los bordes de la pantalla y por arriba */
+      .cabeza {
+        padding-bottom: 24px;
+        background: #0d0f0e;
+        color: #e8ebe7;
+        box-shadow: 0 0 0 100vmax #0d0f0e;
+        /* --ancho lo pone app.js: 100vw cuenta la barra de desplazamiento y correría la esquina derecha */
+        clip-path: inset(-200px calc((100% - var(--ancho, 100vw)) / 2) 0 round 0 0 18px 18px);
+      }
+      /* la grilla sigue por detrás de Entró/Salió y la corta el borde del encabezado */
+      .cabeza .total {
+        --baja: 160px;
+        margin-bottom: calc(12px - var(--baja));
+        padding-bottom: calc(20px + var(--baja));
+        color: #e8ebe7;
+        mask-image:
+          linear-gradient(to right, transparent, #000 var(--fundido), #000 calc(100% - var(--fundido)), transparent),
+          linear-gradient(to bottom, transparent, #000 var(--fundido));
+      }
+      @media (max-width: 520px) {
+        .cabeza .total {
+          mask-image: linear-gradient(to bottom, transparent, #000 var(--fundido));
+        }
+      }
+      .cabeza .total {
+        position: relative;
+      }
+      .cabeza .total canvas {
+        position: absolute;
+        left: 0;
+        top: 0;
+      }
+      .cabeza .total svg {
+        position: relative;
+      }
+      .cabeza .flecha {
+        fill: #00b368;
+      }
+      .cabeza .flecha.baja {
+        fill: #ff5a5f;
+      }
+      .cabeza .io {
+        position: relative;
+        color: #b4bab7;
+      }
+      .cabeza .io .in {
+        color: #00b368;
+      }
+      .cabeza .io #out {
+        color: #ff5a5f;
+      }
+      .cabeza .io svg.in {
+        stroke: #00b368;
+      }
+      .cabeza .io svg.out {
+        stroke: #ff5a5f;
+      }
+      .cabeza .seg {
+        background: #232725;
+      }
+      .cabeza .seg button {
+        color: #b4bab7;
+      }
+      .cabeza .seg [aria-pressed="true"] {
+        background: #e8ebe7;
+        color: #0d0f0e;
+      }
+      .cabeza :focus-visible {
+        outline-color: #fff;
+      }
+      /* siempre el mismo alto: nada pasa a otra línea y el número ocupa la misma caja */
+      .cabeza .total svg {
+        aspect-ratio: 58 / 7;
+      }
+      .cabeza .seg {
+        flex: none;
+      }
+      .cabeza .io {
+        flex-wrap: nowrap;
+        justify-content: center;
+        gap: 16px;
+        white-space: nowrap;
+        font-size: clamp(13px, 4.1vw, 16px);
+        /* halo negro: el texto se lee sobre los puntos encendidos */
+        text-shadow: 0 0 4px #0d0f0e, 0 0 8px #0d0f0e, 0 0 12px #0d0f0e;
+      }
+      /* el aviso cae sobre ese negro */
+      .cuaderno .aviso {
+        background: #303532;
+      }
     </style>
   </head>
   <body>
     <main>
+      <div class="aviso">
+        <p class="hint" id="hint" role="status"></p>
+        <button id="undo" hidden>Deshacer</button>
+      </div>
+      <div id="cuaderno">
+      <header class="cabeza">
       <div class="top">
         <div class="mes">
           <button id="ant" aria-label="Anterior">
@@ -770,34 +1253,73 @@
         <span>Entró <b class="in" id="in"></b><svg class="in" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></svg></span
         ><span>Salió <b id="out"></b><svg class="out" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></svg></span>
       </div>
-      <form id="f">
-        <input
-          id="txt"
-          autocomplete="off"
-          aria-label="Anotar"
-          placeholder="Anotá: super 32000, luz 48000"
-        />
-        <div id="pre"></div>
-      </form>
-      <div class="aviso">
-        <p class="hint" id="hint" role="status"></p>
-        <button id="undo" hidden>Deshacer</button>
-      </div>
-      <button id="up">Subir extracto del banco</button>
-      <input type="file" id="file" accept=".csv,.xlsx,.pdf,.txt" hidden />
-      <form id="reparto" hidden></form>
-      <div id="rev"></div>
+      </header>
       <button id="later" hidden></button>
       <div class="pend" id="pend"></div>
       <div class="pend" id="mensuales"></div>
       <div id="list"></div>
-      <p class="hint" id="otro-cuaderno"><a id="switch"></a></p>
+      </div>
+      <div id="anotar" hidden>
+        <form id="nuevo" autocomplete="off" novalidate>
+          <button type="button" id="volver" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>Volver
+          </button>
+          <div class="caja">
+            <span class="cifra"
+              ><span aria-hidden="true">$</span
+              ><input name="importe" inputmode="decimal" placeholder="0" aria-label="Importe en pesos" /><span id="flecha" aria-hidden="true"></span
+            ></span>
+          </div>
+          <div id="rubro" role="group" aria-label="Qué fue"></div>
+          <div id="paso2" hidden>
+            <h2 id="que-es"></h2>
+            <label class="campo" hidden><span>¿Qué fue?</span><input name="que" /></label>
+            <div class="rapidos" role="group" aria-label="Fecha">
+              <button type="button" data-dia="0">Hoy</button><button type="button" data-dia="-1">Ayer</button>
+            </div>
+            <label class="campo"><span>Fecha</span><input name="fecha" type="date" /></label>
+            <label class="campo" hidden><span>Se repite todos los meses</span><input name="mensual" type="checkbox" /></label>
+          </div>
+          <button type="submit"></button>
+        </form>
+        <form id="reparto" hidden></form>
+        <button id="up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14" /></svg>Subir extracto del banco</button>
+      </div>
+      <input type="file" id="file" accept=".csv,.xlsx,.pdf,.txt" hidden />
+      <section id="grafico" hidden>
+        <div class="top">
+          <h2 id="r-titulo"></h2>
+          <button type="button" id="r-todo" hidden>Ver los 6 meses</button>
+        </div>
+        <p id="r-frase" role="status"></p>
+        <div id="r-meses">
+          <p class="sentidos io">
+            <span>Entró <b class="in" id="r-in"></b><svg class="in" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></svg></span
+            ><span>Salió <b class="out" id="r-out"></b><svg class="out" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></svg></span>
+          </p>
+          <div class="meses">
+            <canvas id="r-grafico" aria-hidden="true"></canvas>
+            <div class="barras" id="r-barras" role="group" aria-label="Elegir un mes"></div>
+          </div>
+        </div>
+        <div id="r-consultorio"></div>
+        <div id="r-detalle"></div>
+      </section>
+      <div id="rev"></div>
     </main>
+    <nav id="tabs" aria-label="Secciones">
+      <button type="button" data-tab="cuaderno" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM4 8h4M4 12h4M4 16h4" /></svg>Cuaderno</button
+      ><button type="button" data-tab="anotar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Anotar</button
+      ><button type="button" data-tab="resumen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11" /></svg>Resumen</button>
+    </nav>
     <script src="calendario.js"></script>
     <script src="leer.js"></script>
     <script src="extracto.js"></script>
     <script src="importe.js"></script>
-    <script src="ejemplo.js"></script>
+    <script src="trama.js"></script>
     <script src="cuaderno.js"></script>
     <script src="app.js"></script>
   </body>
