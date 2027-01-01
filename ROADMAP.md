@@ -10,7 +10,7 @@ How this file works:
 
 ## Approved
 
-- [ ] **Onboarding** (issue #6). The first time someone opens the app with nothing saved, a short onboarding sets it up for them. the onboarding should be able to build mom's or anyone's prefered setup without having even touched the main app with ease.
+- [x] **Onboarding** (issue #6). The first time someone opens the app with nothing saved, a short onboarding sets it up for them. the onboarding should be able to build mom's or anyone's prefered setup without having even touched the main app with ease.
   - Done when: opening the app with no saved data shows the onboarding before anything else.
   - Done when: starting from Mum's setup takes a secret tap or place to add it on and gives the same categories, groups, monthly bills and quick buttons the app has today.
   - Done when: starting from scratch gives a short, general list of categories with nothing specific to Mum (no consultorio, facultad, CISI or rent to the children). and personalized if the user added those
