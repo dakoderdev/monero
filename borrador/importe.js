@@ -243,3 +243,35 @@ function braille(v) {
     c += `<circle cx="${((i / 3) | 0) * 5 + 2}" cy="${(i % 3) * 5 + 2.5}" r="1.8"/>`;
   return `<svg viewBox="0 0 ${w} 15" width="${w}" aria-hidden="true">${c}</svg>`;
 }
+function formatAmountAsTyped(input, e, digitsBefore) {
+  const typed = e.inputType && e.inputType !== 'insertFromPaste';
+  let text = input.value,
+    at = input.selectionStart ?? text.length;
+  if (typed && e.data === '.') text = text.slice(0, at - 1) + ',' + text.slice(at);
+  if (!typed) {
+    text = text
+      .replace(/[^\d.,]/g, '')
+      .replace(/[.,](\d{1,2})$/, ';$1')
+      .replace(/[.,]/g, '')
+      .replace(';', ',');
+    at = text.length;
+  }
+  let before = text.slice(0, at).replace(/[^\d,]/g, ''),
+    after = text.slice(at).replace(/[^\d,]/g, '');
+  if (e.inputType === 'deleteContentBackward' && before + after === digitsBefore)
+    before = before.slice(0, -1);
+  let [whole, ...cents] = (before + after).split(',');
+  const zeros = whole.length - whole.replace(/^0+(?=\d)/, '').length;
+  whole = whole.slice(zeros, zeros + 9);
+  const dec = cents.length ? ',' + cents.join('').slice(0, 2) : '';
+  if (dec && !whole) {
+    whole = '0';
+    before = '0' + before;
+  }
+  input.value = whole.replace(/\B(?=(\d{3})+$)/g, '.') + dec;
+  let left = Math.max(0, before.length - zeros),
+    pos = 0;
+  while (left && pos < input.value.length) if (input.value[pos++] !== '.') left--;
+  input.setSelectionRange(pos, pos);
+  return whole + dec;
+}

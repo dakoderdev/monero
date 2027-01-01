@@ -272,39 +272,6 @@ function renderAmount() {
   arrow.className = income ? 'in' : 'out';
   $('.cifra').style.setProperty('--largo', 0.6 + wide + (elegido ? 0.7 : 0));
 }
-function formatAmount(e) {
-  const input = nuevo.importe,
-    typed = e.inputType && e.inputType !== 'insertFromPaste';
-  let text = input.value,
-    at = input.selectionStart ?? text.length;
-  if (typed && e.data === '.') text = text.slice(0, at - 1) + ',' + text.slice(at);
-  if (!typed) {
-    text = text
-      .replace(/[^\d.,]/g, '')
-      .replace(/[.,](\d{1,2})$/, ';$1')
-      .replace(/[.,]/g, '')
-      .replace(';', ',');
-    at = text.length;
-  }
-  let before = text.slice(0, at).replace(/[^\d,]/g, ''),
-    after = text.slice(at).replace(/[^\d,]/g, '');
-  if (e.inputType === 'deleteContentBackward' && before + after === amountBefore)
-    before = before.slice(0, -1);
-  let [whole, ...cents] = (before + after).split(',');
-  const zeros = whole.length - whole.replace(/^0+(?=\d)/, '').length;
-  whole = whole.slice(zeros, zeros + 9);
-  const dec = cents.length ? ',' + cents.join('').slice(0, 2) : '';
-  if (dec && !whole) {
-    whole = '0';
-    before = '0' + before;
-  }
-  amountBefore = whole + dec;
-  input.value = whole.replace(/\B(?=(\d{3})+$)/g, '.') + dec;
-  let left = Math.max(0, before.length - zeros),
-    pos = 0;
-  while (left && pos < input.value.length) if (input.value[pos++] !== '.') left--;
-  input.setSelectionRange(pos, pos);
-}
 let amountBefore = '';
 function missing() {
   if (paso === 1)
@@ -393,7 +360,7 @@ $('.caja').addEventListener('click', (e) => {
 });
 nuevo.oninput = (e) => {
   if (e.target === nuevo.importe) {
-    formatAmount(e);
+    amountBefore = formatAmountAsTyped(nuevo.importe, e, amountBefore);
     renderAmount();
   }
   renderSave();
@@ -1417,7 +1384,8 @@ let obPaso = 0,
   obListo = false,
   obMama = false,
   respuestas = structuredClone(Cuaderno.RESPUESTAS),
-  montosTexto = {};
+  montosTexto = {},
+  montosDigitosAntes = {};
 const PREGUNTAS = 4;
 const toggle = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
 const mensualesOfrecidos = () =>
@@ -1660,7 +1628,9 @@ async function inicioClick(s) {
 }
 $('#inicio-cuerpo').addEventListener('input', (e) => {
   const c = e.target.dataset.monto;
-  if (c) montosTexto[c] = e.target.value;
+  if (!c) return;
+  montosDigitosAntes[c] = formatAmountAsTyped(e.target, e, montosDigitosAntes[c] || '');
+  montosTexto[c] = e.target.value;
 });
 portada($('#portada canvas'));
 async function init() {
