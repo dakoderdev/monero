@@ -79,7 +79,6 @@ async function xlsx(buf) {
     return Array.from(R, (x) => x ?? '');
   });
 }
-// PDF.js viene con la app: el extracto no sale de la computadora y no hace falta internet
 const script = (src) =>
   new Promise((ok, mal) => {
     const e = document.createElement('script');
@@ -196,7 +195,7 @@ function movements(R, reference) {
       if (v) out.push({ d, v, raw: r.slice(), n: m[2].slice(0, found[0].index).trim(), signed });
     }
   }
-  const anyNeg = out.some((x) => x.v < 0); // sin signos en ningún lado: es un resumen de tarjeta, todo es gasto
+  const anyNeg = out.some((x) => x.v < 0);
   return out.map((x) => {
     const inc = x.signed || anyNeg ? x.v > 0 : INCOME.test(Leer.key(x.n));
     return {
@@ -210,14 +209,13 @@ function movements(R, reference) {
   });
 }
 
-// Resumen de tarjeta con columnas PESOS y DÓLARES. Devuelve null si el PDF es otra cosa.
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 function tarjeta(R, reference) {
   const plain = (t) => Leer.key(t);
   const start = R.findIndex((r) => r.cells && /^consolidado\b.*pesos.*dolares/.test(plain(r[0])));
   if (start < 0) return null;
   let cierre = null,
-    anterior = null; // cierre anterior, vencimiento anterior, cierre actual…
+    anterior = null;
   for (const r of R.slice(0, start)) {
     const f = [...r[0].matchAll(/(\d{1,2})-([a-z]{3})-(\d{2})\b/gi)].map((m) =>
       Calendario.iso(2000 + +m[3], MESES.indexOf(m[2].toLowerCase()) + 1, +m[1]),
@@ -227,7 +225,6 @@ function tarjeta(R, reference) {
       break;
     }
   }
-  // la tarjeta propia comparte apellido con el titular del encabezado; el resto son adicionales
   const nombre =
     R.slice(0, start)
       .flatMap((r) => r.cells || [])
@@ -259,7 +256,6 @@ function tarjeta(R, reference) {
       if (ref) cols = { ...cols, ref: ref.x, cu: cu?.x, co: co?.x };
       continue;
     }
-    // los importes están alineados a la derecha, bajo su columna
     const num = (c) => /^-?[\d.]+,\d{2}$/.test(c.s),
       en = (e) => {
         const c = cells.find((c) => num(c) && Math.abs(c.end - e) < 8);
@@ -304,7 +300,6 @@ function tarjeta(R, reference) {
       .replace(/\s+/g, ' ');
     const x = { d, pesos, usd, raw: [cells[0].s, n, cuota || '', comp || '', pesos, usd, cierre] };
     x.base = /^DB\.?\s*RG 5617/i.test(n) ? money(n.match(/\(\s*([\d.,]+)\s*\)/)?.[1] ?? '') : NaN;
-    // el código al azar y el importe original cambian cada mes; el comercio no
     n = n
       .replace(/\s+(?:\S*\d\S*\s*)?(?:USD|EUR|BRL|UYU|CLP|GBP)\s+[\d.,]+$/, '')
       .replace(/(?:\s+-?\d+)+$/, '');
@@ -317,7 +312,6 @@ function tarjeta(R, reference) {
     rows.push(x);
     if (!/^(su pago|impuesto|iva$|db rg|devolucion)/.test(plain(n))) grupo.push(x);
   }
-  // si ninguna parece la propia, no se puede saber de quién es cada una: que pregunte
   if (!rows.some((x) => x.who && !x.extra)) rows.forEach((x) => (x.extra = false));
   if (!saldo || !total || !rows.length) throw Error('No encontré los totales del resumen.');
   const cents = (n) => Math.round(n * 100);
@@ -329,7 +323,6 @@ function tarjeta(R, reference) {
     .sort()
     .at(-1);
   anterior ??= Calendario.offset(cierre, -31);
-  // el impuesto dice sobre cuántos pesos se calculó: de ahí sale el dólar que usó el banco
   const usd = rows.reduce((t, x) => t + (x.usd > 0 ? x.usd : 0), 0),
     base = rows.map((x) => x.base).find((b) => b > 0);
   let dolar = null;
@@ -344,7 +337,7 @@ function movimientosTarjeta(t, dolar) {
     const v = x.pesos + x.usd * (dolar || 0),
       c = x.cuota?.split('/').map(Number);
     return {
-      d: x.d <= t.anterior ? t.cierre : x.d, // una cuota de una compra vieja se paga ahora
+      d: x.d <= t.anterior ? t.cierre : x.d,
       a: Math.abs(Math.round(v * 100) / 100),
       inc: v < 0,
       extra: !!x.extra,

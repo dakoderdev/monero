@@ -13,6 +13,7 @@ Read `PRODUCT.md` and `ROADMAP.md` first. These rules hold for every change, by 
 ## Code
 
 - No generated or explanatory comments. They go stale, contradict the code and mislead the next agent. Names should explain the code; if something needs explaining, rename it or make it simpler.
+- `npm run lint` enforces this: it fails on any comment in JavaScript (shader code inside template strings included), HTML and CSS. Only lint directives (`eslint-disable…`, `prettier-ignore`) and a license header are allowed. In `*.prueba.cjs` tests a comment may stay only when it names a real bug or edge case and starts with `Bug:` or `Edge case:`.
 
 ## Before building something people will see
 

@@ -1,45 +1,42 @@
-// La portada del inicio, en WebGL: un cuaderno en 3D dicho con la grilla de puntos del encabezado.
-// La escena se dibuja aparte, chiquita y sin mostrarse; cada punto de la grilla mira qué tiene atrás
-// y crece, brilla o toma color. Los puntos nunca se mueven de su lugar.
-// Todo lo mueven las olas que cruzan la grilla: una blanca descubre el cuaderno, una verde sube y anota
-// lo que entra, una roja baja y anota lo que sale. Después la hoja da la vuelta al espiral, queda atrás, y vuelve a empezar.
-// Usa grano, NUCLEO, ALCANCE, RITMO y MINIMO de importe.js.
-// ---- tocar estos valores ----
-// las luces del fondo
-const BRILLO_FONDO = 0.42; // cuánto alumbran: 0 = nada, 1 = al máximo
-const TAMANO_FONDO = 1; // agranda o achica todas las luces juntas
-// una por renglón: [a lo ancho (0 izquierda, 1 derecha), a lo alto (0 arriba, 1 abajo),
-//   radio en puntos, fuerza, estirada (1 = redonda), inclinación en radianes]
+const BRILLO_FONDO = 0.42;
+const TAMANO_FONDO = 1;
 const LUCES = [
-  [0.05, 0.86, 22, 1, 2.1, -0.5], // la grande, abajo a la izquierda
+  [0.05, 0.86, 22, 1, 2.1, -0.5],
   [0.98, 0.12, 14, 0.9, 1.7, -0.75],
-  [0.74, 0.62, 12, 0.5, 1.5, 0.35], // pasa por detrás del cuaderno
+  [0.74, 0.62, 12, 0.5, 1.5, 0.35],
   [0.2, 0.24, 6, 0.55, 1, 0],
   [0.9, 0.9, 4, 0.85, 1, 0],
   [0.42, 0.07, 2.5, 0.7, 1, 0],
   [0.62, 0.95, 7, 0.35, 2.4, 0.1],
-];
-// la postura del cuaderno
-const GIRO = -0.3; // girado sobre la mesa: 0 = derecho
-const RECOSTADO = 0.74; // 0 = de frente, 1.5 = acostado
-const ABRE = 1.9; // segundos que tarda la ola blanca
-const ARRANCA = 1.2; // cuándo empieza la primera vuelta
-const VUELTA = 5.7; // segundos de cada vuelta; lo que sigue se cuenta desde que empieza
-const OLA = 2.1; // segundos que tarda una ola en cruzar
-const ROJA = 1.65; // cuándo baja la roja
-const PASA = 3.55; // cuándo se levanta la hoja
-const DURA = 2; // segundos que tarda en pasar
-const ALZA = 0.2; // cuánto levanta el papel cada ola
-const PILA = 5; // las hojas que quedan abajo de la que pasa: dan el espesor
-const LENTE = 4; // más grande = menos deformado
-const CENTRO = 0.46; // el medio de la hoja, contando desde el espiral
-const ANILLOS = 11; // los del espiral
-const COLUMNAS = 78; // puntos a lo ancho en el teléfono
-const RENGLONES = 7; // lo anotado en cada hoja
-const FINO = 4; // cuántas muestras por lado toma cada punto: más = movimiento más suave
-const MOTAS = 70; // luces sueltas que suben de las hojas
+].map(
+  ([desdeLaIzquierda, desdeArriba, radioEnPuntos, fuerza, estirada, inclinacionEnRadianes]) => ({
+    desdeLaIzquierda,
+    desdeArriba,
+    radioEnPuntos,
+    fuerza,
+    estirada,
+    inclinacionEnRadianes,
+  }),
+);
+const GIRO_SOBRE_LA_MESA = -0.3;
+const RECOSTADO = 0.74;
+const SEGUNDOS_OLA_BLANCA = 1.9;
+const SEGUNDO_DE_LA_PRIMERA_VUELTA = 1.2;
+const SEGUNDOS_POR_VUELTA = 5.7;
+const SEGUNDOS_QUE_TARDA_UNA_OLA = 2.1;
+const SEGUNDO_EN_QUE_BAJA_LA_ROJA = 1.65;
+const SEGUNDO_EN_QUE_SE_LEVANTA_LA_HOJA = 3.55;
+const SEGUNDOS_QUE_TARDA_LA_HOJA = 2;
+const ALTURA_DEL_PAPEL_POR_OLA = 0.2;
+const HOJAS_DEBAJO_DE_LA_QUE_PASA = 5;
+const LENTE = 4;
+const CENTRO_DE_LA_HOJA_DESDE_EL_ESPIRAL = 0.46;
+const ANILLOS_DEL_ESPIRAL = 11;
+const COLUMNAS_EN_EL_TELEFONO = 78;
+const RENGLONES_POR_HOJA = 7;
+const MUESTRAS_POR_LADO_DE_CADA_PUNTO = 4;
+const MOTAS_DE_LUZ = 70;
 
-// cuántos casilleros hace que pasó cada ola (blanca, verde, roja) por un lugar de la pantalla
 const OLAS = `
 precision highp float;
 uniform vec3 olas;
@@ -50,13 +47,12 @@ vec3 pasaron(vec2 uv) {
   float onda = 2.6 * sin(x * 0.13 + tiempo * 0.9) + 1.5 * sin(x * 0.29 - tiempo * 0.6);
   return olas + onda - vec3(uv.y, uv.y, 1.0 - uv.y) * casilleros.y;
 }`;
-// la hoja es una lámina que se dobla sin estirarse: se suma su pendiente desde el lomo
 const DOBLEZ = `
 precision highp float;
-uniform float avance; // de la hoja 1, la que pasa; la 0 ya está atrás y las demás esperan
-uniform vec4 camara; // giro, inclinación, distancia, alto / ancho
+uniform float avance;
+uniform vec4 camara;
 uniform float corrido;
-uniform vec4 crestas; // dónde está cada ola sobre la mesa, y cuánto levanta: verde, roja
+uniform vec4 crestas;
 const float LENTE = ${LENTE}.0;
 float pendiente(float u, float v, float p) {
   float reposo = 0.16 * exp(-4.0 * u) - 0.02;
@@ -66,15 +62,13 @@ float pendiente(float u, float v, float p) {
 float avanceDe(float hoja) {
   return hoja < 0.5 ? 1.0 : hoja > 1.5 ? 0.0 : avance;
 }
-// el papel sube con la ola que le pasa por abajo; y es la pendiente
 vec2 cresta(vec3 m, float u) {
-  float y = (m.x - ${CENTRO}) * sin(camara.x) + m.y * cos(camara.x), suelta = smoothstep(0.0, 0.5, u);
+  float y = (m.x - ${CENTRO_DE_LA_HOJA_DESDE_EL_ESPIRAL}) * sin(camara.x) + m.y * cos(camara.x), suelta = smoothstep(0.0, 0.5, u);
   vec2 d = (vec2(y) - crestas.xz) / 0.3, g = crestas.yw * exp(-d * d) * suelta;
   return vec2(g.x + g.y, dot(g, -2.0 * d / 0.3));
 }
 vec3 doblar(float u, float v, float hoja, out float angulo) {
   float p = avanceDe(hoja), paso = u / 14.0;
-  // la hoja no nace del centro: cuelga del espiral
   float raiz = pendiente(0.0, v, p);
   vec2 lugar = 0.02 * vec2(cos(raiz), sin(raiz));
   for (int i = 0; i < 14; i++) {
@@ -82,12 +76,11 @@ vec3 doblar(float u, float v, float hoja, out float angulo) {
     lugar += paso * vec2(cos(a), sin(a));
   }
   angulo = pendiente(u, v, p);
-  // la que da la vuelta termina abajo de todas
-  float pila = -mix(hoja - 1.0, hoja + ${PILA + 1}.0, p) * 0.011;
+  float pila = -mix(hoja - 1.0, hoja + ${HOJAS_DEBAJO_DE_LA_QUE_PASA + 1}.0, p) * 0.011;
   return vec3(lugar.x, (v - 0.5) * 1.36, lugar.y + pila);
 }
 vec4 mirar(vec3 m) {
-  m.x -= ${CENTRO};
+  m.x -= ${CENTRO_DE_LA_HOJA_DESDE_EL_ESPIRAL};
   float cg = cos(camara.x), sg = sin(camara.x), ci = cos(camara.y), si = sin(camara.y);
   vec2 g = vec2(m.x * cg - m.y * sg, m.x * sg + m.y * cg);
   float w = camara.z + g.y * si - m.z * ci;
@@ -96,7 +89,7 @@ vec4 mirar(vec3 m) {
 }
 `;
 const PAPEL_V = `${DOBLEZ}
-attribute vec3 a; // u, v, hoja
+attribute vec3 a;
 varying vec3 normal, lugar, hoja;
 void main() {
   float angulo;
@@ -119,32 +112,26 @@ void main() {
   float d = max(0.0, dot(n, l)), s = pow(max(0.0, dot(n, normalize(l + v))), 12.0);
   float lomo = smoothstep(-0.05, 0.12, hoja.x);
   float papel = 0.045 + 0.19 * d * d * (0.35 + 0.65 * lomo) + 0.2 * s * (0.3 + 0.7 * lomo);
-  // el canto agarra luz y dibuja el contorno
   vec2 esquina = vec2(1.0 - hoja.x, min(hoja.y, 1.0 - hoja.y) * 1.36), falta = max(0.09 - esquina, 0.0);
   float borde = falta.x > 0.0 && falta.y > 0.0 ? 0.09 - length(falta) : min(esquina.x, esquina.y);
-  // esquinas redondeadas y agujeros para el espiral
-  float agujero = length(vec2(hoja.x - 0.045, (fract(hoja.y * ${ANILLOS}.0) - 0.5) * 1.36 / ${ANILLOS}.0));
+  float agujero = length(vec2(hoja.x - 0.045, (fract(hoja.y * ${ANILLOS_DEL_ESPIRAL}.0) - 0.5) * 1.36 / ${ANILLOS_DEL_ESPIRAL}.0));
   if (borde < 0.0 || agujero < 0.015) discard;
   papel += 0.34 * (1.0 - smoothstep(0.008, 0.022, borde)) * (0.6 + 0.4 * d);
-  // la hoja que está en el aire se ve a trasluz
   papel += 0.2 * (1.0 - abs(normalize(normal).z)) * step(0.5, hoja.z) * step(hoja.z, 1.5) * lomo;
   vec3 c = papel * vec3(0.91, 0.95, 0.92);
-  vec3 hace = pasaron(gl_FragCoord.xy / (casilleros * ${FINO}.0));
+  vec3 hace = pasaron(gl_FragCoord.xy / (casilleros * ${MUESTRAS_POR_LADO_DE_CADA_PUNTO}.0));
 
-  // ---- lo anotado: un nombre y un importe por renglón
   float numero = floor(hoja.z + 0.5), pagina = numero + ciclo;
   float x = lado > 0.0 ? hoja.x : 1.0 - hoja.x;
-  float y = ((1.0 - hoja.y) - 0.09) / 0.84 * ${RENGLONES}.0, renglon = floor(y);
+  float y = ((1.0 - hoja.y) - 0.09) / 0.84 * ${RENGLONES_POR_HOJA}.0, renglon = floor(y);
   float alto = fract(y);
-  // los renglones impresos
-  if (y > -0.2 && y < ${RENGLONES}.2 && alto > 0.86 && hoja.x > 0.11) c *= 1.45;
-  if (y > 0.0 && y < ${RENGLONES}.0 && alto > 0.27 && alto < 0.73) {
+  if (y > -0.2 && y < ${RENGLONES_POR_HOJA}.2 && alto > 0.86 && hoja.x > 0.11) c *= 1.45;
+  if (y > 0.0 && y < ${RENGLONES_POR_HOJA}.0 && alto > 0.27 && alto < 0.73) {
     float nombre = 0.15 + 0.18 + 0.24 * azar(pagina + 1.0, renglon + 2.0);
     float importe = 0.86 - 0.11 - 0.14 * azar(renglon + 3.0, pagina + 11.0);
     float cual = x > 0.15 && x < nombre ? 1.0 : x > importe && x < 0.86 ? 2.0 : 0.0;
     if (cual > 0.5) {
       bool entra = renglon < 0.5 || azar(pagina + 5.0, renglon + 21.0) < 0.4;
-      // cada ola anota lo suyo al pasar; las hojas que vienen están en blanco
       float actual = numero == 1.0 && lado > 0.0 ? 1.0 : 0.0;
       float desde = entra ? hace.y : hace.z;
       float puesta = actual * smoothstep(0.0, 2.5, desde), chispa = exp(-max(desde, 0.0) / 9.0);
@@ -155,7 +142,7 @@ void main() {
   gl_FragColor = vec4(c * smoothstep(0.0, 7.0, hace.x), 1.0);
 }`;
 const ANILLO_V = `${DOBLEZ}
-attribute vec3 a; // vuelta del anillo, vuelta del alambre, altura
+attribute vec3 a;
 varying vec3 normal;
 void main() {
   vec2 r = vec2(cos(a.x), sin(a.x));
@@ -166,11 +153,11 @@ const ANILLO_F = `${OLAS}
 varying vec3 normal;
 void main() {
   float d = max(0.0, dot(normalize(normal), vec3(-0.48, 0.42, 0.77)));
-  float prende = smoothstep(0.0, 7.0, pasaron(gl_FragCoord.xy / (casilleros * ${FINO}.0)).x);
+  float prende = smoothstep(0.0, 7.0, pasaron(gl_FragCoord.xy / (casilleros * ${MUESTRAS_POR_LADO_DE_CADA_PUNTO}.0)).x);
   gl_FragColor = vec4(vec3(0.91, 0.95, 0.92) * (0.5 + 0.5 * d) * prende, 1.0);
 }`;
 const MOTA_V = `${DOBLEZ}
-attribute vec4 a; // x, y, fase, tono
+attribute vec4 a;
 uniform float tiempo, prende, alto;
 varying vec4 color;
 void main() {
@@ -186,64 +173,57 @@ void main() {
   gl_PointSize = LENTE * alto * 0.5 / p.w * 0.03 * min(grande, 1.5);
 }`;
 const GRILLA_V = `${OLAS}
-attribute vec4 a; // x, y, radio, fuerza
-attribute vec3 b; // vivo, ritmo, fase
-uniform vec2 medida, celda; // celda: lo que mide un casillero, de 0 a 1
+attribute vec4 a;
+attribute vec3 b;
+uniform vec2 medida, celda;
 uniform float quieto, paso;
 uniform sampler2D escena;
 varying vec4 color;
 void main() {
   vec2 uv = vec2(a.x / medida.x, 1.0 - a.y / medida.y);
-  // el promedio de lo que hay justo atrás: por eso crecen y se achican sin saltos
   vec4 atras = vec4(0.0);
-  for (int i = 0; i < ${FINO}; i++)
-    for (int j = 0; j < ${FINO}; j++)
-      atras += texture2D(escena, uv + celda * ((vec2(float(i), float(j)) + 0.5) / ${FINO}.0 - 0.5));
-  atras /= ${FINO * FINO}.0;
-  // y la luz que derraman los vecinos
+  for (int i = 0; i < ${MUESTRAS_POR_LADO_DE_CADA_PUNTO}; i++)
+    for (int j = 0; j < ${MUESTRAS_POR_LADO_DE_CADA_PUNTO}; j++)
+      atras += texture2D(escena, uv + celda * ((vec2(float(i), float(j)) + 0.5) / ${MUESTRAS_POR_LADO_DE_CADA_PUNTO}.0 - 0.5));
+  atras /= ${MUESTRAS_POR_LADO_DE_CADA_PUNTO * MUESTRAS_POR_LADO_DE_CADA_PUNTO}.0;
   vec4 cerca = vec4(0.0);
   for (int i = 0; i < 8; i++) {
     float g = float(i) * 0.7854 + 0.3;
     vec2 h = vec2(cos(g), sin(g)) * celda;
     cerca += texture2D(escena, uv + h * 1.8) * 0.085 + texture2D(escena, uv + h * 3.6) * 0.04;
   }
-  float u = (tiempo + ${RITMO}.0 * b.z * 2.0) / (${RITMO}.0 * b.y);
+  float u = (tiempo + ${SEGUNDOS_POR_RESPIRO}.0 * b.z * 2.0) / (${SEGUNDOS_POR_RESPIRO}.0 * b.y);
   float ola = quieto > 0.5 ? 0.7 : 0.5 - 0.5 * cos(3.14159 * u);
-  float respira = quieto > 0.5 ? 1.0 : 1.38 * (${MINIMO}.0 + (1.0 - ${MINIMO}.0) * ola);
-  // el fondo se aparta del cuaderno para que se lea la silueta
+  float respira = quieto > 0.5 ? 1.0 : 1.38 * (${LUZ_MINIMA_AL_RESPIRAR}.0 + (1.0 - ${LUZ_MINIMA_AL_RESPIRAR}.0) * ola);
   float libre = (1.0 - atras.a) * (1.0 - 0.8 * min(1.0, cerca.a));
   vec3 hace = pasaron(uv);
   float fondo = a.w * mix(1.0, respira, b.x) * libre * smoothstep(0.0, 7.0, hace.x);
-  // las olas: adelante crecen rápido y atrás se apagan de a poco
   vec3 k = hace / mix(vec3(13.0), vec3(3.0), step(hace, vec3(0.0)));
   float lado = (uv.x - 0.5) * casilleros.x / 62.0;
   vec3 f = exp(-k * k) * exp(-lado * lado);
-  // se derrama solo el color de lo anotado, no el gris del papel
   float gris = min(cerca.r, min(cerca.g, cerca.b));
   vec3 luz = atras.rgb + (cerca.rgb - gris * 0.85) * 0.55;
   luz += (vec3(0.85, 0.9, 0.87) * f.x * 0.45 + vec3(0.0, 0.72, 0.42) * f.y + vec3(1.0, 0.32, 0.34) * f.z * 0.9)
     * mix(1.0, 0.45, atras.a) * mix(0.75, 1.0, ola);
   float l = max(luz.r, max(luz.g, luz.b));
-  float radio = (0.1 + 0.37 * pow(min(l, 1.0), 0.6)) * paso * ${ALCANCE};
+  float radio = (0.1 + 0.37 * pow(min(l, 1.0), 0.6)) * paso * ${ALCANCE_DEL_RESPLANDOR};
   color = vec4(luz / max(l, 0.001) * pow(l, 0.8) * 1.15 * mix(0.8, 1.05, ola) + fondo, 0.0);
   gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
   gl_PointSize = 2.0 * mix(a.z, radio, smoothstep(0.0, 0.06, max(l - fondo * 0.5, atras.a * 0.06)));
 }`;
-// el mismo resplandor que el sello del encabezado
 const BRILLO_F = `
 precision mediump float;
 varying vec4 color;
 void main() {
   float d = length(gl_PointCoord - 0.5) * 2.0;
-  float s = d < ${NUCLEO} ? mix(1.0, 0.95, d / ${NUCLEO})
-    : d < 0.58 ? mix(0.95, 0.4, (d - ${NUCLEO}) / (0.58 - ${NUCLEO}))
+  float s = d < ${NUCLEO_NITIDO} ? mix(1.0, 0.95, d / ${NUCLEO_NITIDO})
+    : d < 0.58 ? mix(0.95, 0.4, (d - ${NUCLEO_NITIDO}) / (0.58 - ${NUCLEO_NITIDO}))
     : d < 0.78 ? mix(0.4, 0.12, (d - 0.58) / 0.2)
     : max(0.0, 0.12 * (1.0 - d) / 0.22);
   float h = pow(max(0.0, 1.0 - d), 2.2);
   gl_FragColor = vec4(color.rgb * mix(s, h, color.a), 1.0);
 }`;
 
-// dos triángulos hacen un cuadrado
 const CUADRO = [
   [0, 0],
   [1, 0],
@@ -255,7 +235,6 @@ const CUADRO = [
 
 function portada(lienzo) {
   const gl = lienzo.getContext('webgl', { alpha: false, antialias: false });
-  // la grilla lee la escena desde cada punto, y algún teléfono viejo no puede
   if (!gl?.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)) {
     lienzo.parentElement.classList.add('sin-dibujo');
     return;
@@ -263,9 +242,8 @@ function portada(lienzo) {
   const calma = matchMedia('(prefers-reduced-motion: reduce)'),
     limitar = (v) => Math.min(1, Math.max(0, v)),
     suave = (t) => t * t * (3 - 2 * t),
-    // un empujón que se va frenando, como algo apoyado en la mesa
     empuje = (t) => (t > 0 ? Math.exp(-2.4 * t) * Math.sin(4.6 * t) : 0),
-    FIN = ARRANCA + PASA - 0.1; // con las dos olas ya pasadas
+    FIN = SEGUNDO_DE_LA_PRIMERA_VUELTA + SEGUNDO_EN_QUE_SE_LEVANTA_LA_HOJA - 0.1;
 
   function programa(vertices, fragmentos) {
     const p = gl.createProgram();
@@ -284,11 +262,9 @@ function portada(lienzo) {
     const lugares = {};
     return {
       p,
-      // los nombres que un programa no usa se ignoran solos
       u: (nombre) => (lugares[nombre] ??= gl.getUniformLocation(p, nombre)),
     };
   }
-  // partes: cuántos números lleva cada atributo
   function tira(datos, partes) {
     const buffer = gl.createBuffer(),
       ancho = partes.reduce((n, x) => n + x, 0);
@@ -311,24 +287,23 @@ function portada(lienzo) {
 
   const papel = [],
     motas = [];
-  // las de más abajo dan el espesor
-  for (let hoja = 0; hoja <= PILA + 1; hoja++)
+  for (let hoja = 0; hoja <= HOJAS_DEBAJO_DE_LA_QUE_PASA + 1; hoja++)
     for (let i = 0; i < 32; i++)
       for (let j = 0; j < 6; j++)
         for (const [x, y] of CUADRO) papel.push((i + x) / 32, (j + y) / 6, hoja);
   const alambre = [];
-  for (let n = 0; n < ANILLOS; n++)
+  for (let n = 0; n < ANILLOS_DEL_ESPIRAL; n++)
     for (let i = 0; i < 24; i++)
       for (let j = 0; j < 6; j++)
         for (const [x, y] of CUADRO)
           alambre.push(
             ((i + x) / 24) * 2 * Math.PI,
             ((j + y) / 6) * 2 * Math.PI,
-            ((n + 0.5) / ANILLOS - 0.5) * 1.36,
+            ((n + 0.5) / ANILLOS_DEL_ESPIRAL - 0.5) * 1.36,
           );
-  for (let i = 0; i < MOTAS; i++)
+  for (let i = 0; i < MOTAS_DE_LUZ; i++)
     motas.push(
-      CENTRO + (grano(i, 3) - 0.5) * 1.8,
+      CENTRO_DE_LA_HOJA_DESDE_EL_ESPIRAL + (grano(i, 3) - 0.5) * 1.8,
       (grano(i, 9) - 0.5) * 1.5,
       grano(i, 17),
       grano(i, 29),
@@ -340,7 +315,6 @@ function portada(lienzo) {
     tPapel = tira(papel, [3]),
     tAnillos = tira(alambre, [3]),
     tMotas = tira(motas, [4]),
-    // donde se dibuja la escena antes de pasarla a puntos
     escena = gl.createTexture(),
     fondura = gl.createRenderbuffer(),
     aparte = gl.createFramebuffer(),
@@ -350,12 +324,11 @@ function portada(lienzo) {
   let tGrilla,
     cuadro = 0,
     antes = 0,
-    reloj = 0, // en segundos; solo corre mientras se ve
+    reloj = 0,
     aLaVista = false;
 
-  // la grilla del encabezado, con sus mismas manchas agrandadas para llenar la portada
   function armarGrilla(ancho, alto, dpr) {
-    const paso = Math.min(7, Math.max(4.4, ancho / COLUMNAS)),
+    const paso = Math.min(7, Math.max(4.4, ancho / COLUMNAS_EN_EL_TELEFONO)),
       datos = [],
       columnas = Math.ceil(ancho / paso),
       filas = Math.ceil(alto / paso);
@@ -363,8 +336,8 @@ function portada(lienzo) {
     celda[1] = paso / alto;
     casilleros[0] = columnas;
     casilleros[1] = filas;
-    chica[0] = columnas * FINO;
-    chica[1] = filas * FINO;
+    chica[0] = columnas * MUESTRAS_POR_LADO_DE_CADA_PUNTO;
+    chica[1] = filas * MUESTRAS_POR_LADO_DE_CADA_PUNTO;
     gl.bindTexture(gl.TEXTURE_2D, escena);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, ...chica, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     for (const [k, v] of [
@@ -382,12 +355,18 @@ function portada(lienzo) {
     for (let y = 0; y < filas; y++)
       for (let i = 0; i < columnas; i++) {
         let l = 0;
-        for (const [lx, ly, radio, fuerza, estira, angulo] of LUCES) {
-          const dx = i - lx * columnas,
-            dy = y - ly * filas,
+        for (const {
+          desdeLaIzquierda,
+          desdeArriba,
+          radioEnPuntos: radio,
+          fuerza,
+          estirada: estira,
+          inclinacionEnRadianes: angulo,
+        } of LUCES) {
+          const dx = i - desdeLaIzquierda * columnas,
+            dy = y - desdeArriba * filas,
             largo = (dx * Math.cos(angulo) + dy * Math.sin(angulo)) / estira,
             ancho = dy * Math.cos(angulo) - dx * Math.sin(angulo),
-            // el borde se deshace en vez de ser un óvalo prolijo
             borde = 1 + 0.25 * Math.sin(i * 0.31 + y * 0.17) * Math.sin(y * 0.23 - i * 0.11),
             d = (Math.hypot(largo, ancho) / (radio * TAMANO_FONDO)) * borde;
           l = Math.max(l, fuerza * Math.exp(-d * d));
@@ -396,7 +375,7 @@ function portada(lienzo) {
         datos.push(
           (i + 0.5) * paso * dpr,
           (y + 0.5) * paso * dpr,
-          (0.13 + 0.33 * l) * paso * dpr * (vivo ? ALCANCE : 1.3),
+          (0.13 + 0.33 * l) * paso * dpr * (vivo ? ALCANCE_DEL_RESPLANDOR : 1.3),
           0.05 + BRILLO_FONDO * l * (0.6 + 1.1 * grano(i, y)),
           vivo ? 1 : 0,
           0.6 + 0.8 * grano(y, i),
@@ -410,25 +389,29 @@ function portada(lienzo) {
     const s = calma.matches ? FIN : reloj,
       w = lienzo.width,
       h = lienzo.height,
-      vuelta = Math.max(0, Math.floor((s - ARRANCA) / VUELTA)),
-      t = s - ARRANCA - vuelta * VUELTA, // lo que va de esta vuelta
+      vuelta = Math.max(0, Math.floor((s - SEGUNDO_DE_LA_PRIMERA_VUELTA) / SEGUNDOS_POR_VUELTA)),
+      t = s - SEGUNDO_DE_LA_PRIMERA_VUELTA - vuelta * SEGUNDOS_POR_VUELTA,
       llega = 1 - (1 - limitar(s / 2.4)) ** 3,
-      hoja = limitar((t - PASA) / DURA),
-      giro = GIRO - 0.3 * (1 - llega) + 0.03 * Math.sin(s * 0.4) + 0.1 * empuje(t - PASA),
+      hoja = limitar((t - SEGUNDO_EN_QUE_SE_LEVANTA_LA_HOJA) / SEGUNDOS_QUE_TARDA_LA_HOJA),
+      giro =
+        GIRO_SOBRE_LA_MESA -
+        0.3 * (1 - llega) +
+        0.03 * Math.sin(s * 0.4) +
+        0.1 * empuje(t - SEGUNDO_EN_QUE_SE_LEVANTA_LA_HOJA),
       inclina =
-        RECOSTADO + 0.3 * (1 - llega) + -0.09 * empuje(t - 0.5) + 0.09 * empuje(t - ROJA - 0.5),
-      // entra entero a lo ancho en el teléfono y a lo alto en la computadora
+        RECOSTADO +
+        0.3 * (1 - llega) +
+        -0.09 * empuje(t - 0.5) +
+        0.09 * empuje(t - SEGUNDO_EN_QUE_BAJA_LA_ROJA - 0.5),
       lejos = LENTE * Math.max((0.84 * h) / w, 0.92) * (1 + 0.18 * (1 - llega)),
-      // se levanta con ganas, pasa rápido y cae
       avance = suave(hoja) * 0.6 + hoja * hoja * 0.4,
       frente = (c) => (c > 0 ? -8 + suave(limitar(c)) * (casilleros[1] + 52) : -200),
-      blanca = calma.matches ? 400 : frente((s - 0.1) / ABRE),
-      verde = frente(t / OLA),
-      roja = frente((t - ROJA) / OLA),
-      // de la pantalla a la mesa
+      blanca = calma.matches ? 400 : frente((s - 0.1) / SEGUNDOS_OLA_BLANCA),
+      verde = frente(t / SEGUNDOS_QUE_TARDA_UNA_OLA),
+      roja = frente((t - SEGUNDO_EN_QUE_BAJA_LA_ROJA) / SEGUNDOS_QUE_TARDA_UNA_OLA),
       mesa = (f) => (((f - 3) / casilleros[1]) * 2 - 1) * (lejos / LENTE / Math.cos(inclina));
     const ojo = [
-      CENTRO - Math.sin(giro) * Math.sin(inclina) * lejos,
+      CENTRO_DE_LA_HOJA_DESDE_EL_ESPIRAL - Math.sin(giro) * Math.sin(inclina) * lejos,
       -Math.cos(giro) * Math.sin(inclina) * lejos,
       Math.cos(inclina) * lejos,
     ];
@@ -440,7 +423,7 @@ function portada(lienzo) {
       gl.uniform2f(q.u('medida'), w, h);
       gl.uniform1f(q.u('corrido'), 0);
       gl.uniform1f(q.u('tiempo'), s);
-      gl.uniform1f(q.u('prende'), limitar(s / ABRE));
+      gl.uniform1f(q.u('prende'), limitar(s / SEGUNDOS_OLA_BLANCA));
       gl.uniform1f(q.u('alto'), chica[1]);
       gl.uniform2fv(q.u('celda'), celda);
       gl.uniform1f(q.u('paso'), celda[0] * w);
@@ -448,9 +431,14 @@ function portada(lienzo) {
       gl.uniform1f(q.u('ciclo'), vuelta % 40);
       gl.uniform3f(q.u('olas'), blanca, verde, roja);
       gl.uniform2fv(q.u('casilleros'), casilleros);
-      gl.uniform4f(q.u('crestas'), mesa(verde), ALZA, -mesa(roja), ALZA);
+      gl.uniform4f(
+        q.u('crestas'),
+        mesa(verde),
+        ALTURA_DEL_PAPEL_POR_OLA,
+        -mesa(roja),
+        ALTURA_DEL_PAPEL_POR_OLA,
+      );
     };
-    // primero la escena, aparte
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, aparte);
     gl.viewport(0, 0, ...chica);
@@ -468,7 +456,6 @@ function portada(lienzo) {
     gl.depthMask(false);
     usar(pMota);
     dibujar(pMota, tMotas, gl.POINTS);
-    // después la grilla, que la va leyendo
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindTexture(gl.TEXTURE_2D, escena);
     gl.viewport(0, 0, w, h);

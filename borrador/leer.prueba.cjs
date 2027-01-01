@@ -1,9 +1,8 @@
-// node leer.prueba.cjs   Cada frase con lo que tiene que entender: [rubro, importe, día?, marca?]
 const { leer } = require('./leer.js');
 const fijo = { alq: 620000, exp: 198000, luz: 45900, club: 68000, agua: 18900, sus: 9500 };
 const last = (id) =>
   fijo[id] ? { a: fijo[id], regular: true } : id === 'verd' ? { a: 12600 } : null;
-const T = [
+const FRASES_Y_LO_QUE_SE_ENTIENDE = [
   ['verdulería 8500, club 23000', ['verd', 8500], ['club', 23000]],
   ['verduleria 8.500,club 23.000', ['verd', 8500], ['club', 23000]],
   ['verdulería 8500 y club 23000', ['verd', 8500], ['club', 23000]],
@@ -103,7 +102,7 @@ const T = [
   ['agua y gas 50000', ['agua', 50000, , 'unsure']],
 ];
 let ok = 0;
-for (const [s, ...e] of T) {
+for (const [s, ...e] of FRASES_Y_LO_QUE_SE_ENTIENDE) {
   const g = leer(s, { last, today: 16 }),
     p =
       g.length === e.length &&
@@ -120,6 +119,6 @@ for (const [s, ...e] of T) {
         g.map((x) => `${x.c} ${x.a} d${x.d}`).join(' | '),
       );
 }
-console.log(`${ok} de ${T.length}`);
-if (ok < T.length) process.exitCode = 1;
-module.exports = { T };
+console.log(`${ok} de ${FRASES_Y_LO_QUE_SE_ENTIENDE.length}`);
+if (ok < FRASES_Y_LO_QUE_SE_ENTIENDE.length) process.exitCode = 1;
+module.exports = { FRASES_Y_LO_QUE_SE_ENTIENDE };

@@ -1,8 +1,5 @@
-// Lee lo que se escribe a mano: "luz 52 mil, 2 pacientes a 35000 ayer, alquiler"
-// Las fechas son días civiles ISO. Los consumidores antiguos pueden pasar today numérico.
 (function (root) {
   const cal = typeof module !== 'undefined' ? require('./calendario.js') : root.Calendario;
-  // rubro: [nombre, palabras, es ingreso]
   const C = {
     os: [
       'Obra social',
@@ -70,7 +67,7 @@
   C.otroin = ['Otros ingresos', '', 1];
   C.efvo = ['Efectivo', ''];
   C.imp = ['Impuestos de la tarjeta', ''];
-  const WEAK = { consultorio: 'part' }; // solo decide si no hay nada más claro
+  const WEAK = { consultorio: 'part' };
   const KEYS = Object.entries(C)
     .flatMap(([c, v]) =>
       v[1]
@@ -113,7 +110,6 @@
     }
     return p[b.length];
   }
-  // todos los rubros que nombra un texto, en orden de aparición
   function cats(name, learned) {
     const k = key(name);
     if (!k) return [];
@@ -326,14 +322,14 @@
           head = d.d;
           s = h[2];
         }
-      } // "ayer: super 20000, luz 5000"
+      }
       for (const x of chunk(s, o)) {
         const p = out[out.length - 1];
         if (!x.name && x.a && p && (!p.a || p.repeated)) {
           p.a = x.a;
           delete p.repeated;
           continue;
-        } // "luz, 52000"
+        }
         out.push({ ...x, d: x.d ?? head ?? o.day ?? o.today });
       }
     }

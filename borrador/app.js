@@ -21,7 +21,6 @@ const categoryName = (e) => (custom(e.category) && e.label ? e.label : catName(e
 const billName = (b) => b.name || categoryName(b);
 const sum = (entries) => entries.reduce((total, e) => total + e.amount, 0);
 let undoTimer;
-// "Deshacer" acompaña al aviso y se va con él
 function hint(s, undo = false) {
   clearTimeout(undoTimer);
   $('#hint').textContent = s;
@@ -37,15 +36,18 @@ let pick = null,
   review = null,
   busy = false;
 const book = () => state.book;
-function seed() {
-  let rules = {};
+function rulesSavedByOldVersionSkippingUnreadable() {
+  const rules = {};
   try {
     const old = JSON.parse(localStorage.getItem('monero.reglas') || '{}');
     for (const [k, v] of Object.entries(old)) if (v === '' || Object.hasOwn(C, v)) rules[k] = v;
   } catch {
-    /* si las reglas viejas no se pueden leer, se empieza sin ellas */
+    return rules;
   }
-  const data = Cuaderno.empty(rules);
+  return rules;
+}
+function seed() {
+  const data = Cuaderno.empty(rulesSavedByOldVersionSkippingUnreadable());
   return { revision: 0, book: data, undo: null };
 }
 async function commit(change, undo = false) {
@@ -100,7 +102,6 @@ function details(e) {
     (pick === k ? chips(k, { income: e.kind === 'income', current: e.category }) : '')
   );
 }
-// de qué hijo es: lo dice la tarjeta adicional, o lo que se escribió ("hijo andres 5000")
 const cardName = (r) => r.detail?.match(/^tarjeta de ([^\s,]+)/)?.[1];
 function child(e) {
   const card = book()
@@ -167,7 +168,6 @@ function groups(entries) {
     })
     .join('');
 }
-// ---- elegir rubro: siempre agrupados y siempre en el mismo lugar
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 function opener(k, text) {
   return (
@@ -194,7 +194,6 @@ const GRUPOS = [
   ['Ahorro y deudas', ['ahorro', 'cuotas']],
   ['Otros', ['imp', 'efvo', 'otro']],
 ];
-// primero lo que entra, después lo que sale
 function grouped(list, chip) {
   return [true, false]
     .map((income) => {
@@ -253,13 +252,11 @@ function chips(k, { income, current, none, bills = [] }) {
     '</div>'
   );
 }
-// ---- anotar, en dos pasos: cuánto y qué fue; después, cuándo
 let paso = 1,
   elegido = null,
   lista = false,
-  mensual = null; // mensual: el que se está confirmando desde el cuaderno
+  mensual = null;
 const nuevo = $('#nuevo');
-// el importe es un campo común con la tipografía de puntos (puntos.ttf): cada columna mide 0,1 em
 const largo = (text) =>
   [...text].reduce((n, c) => n + (c === '.' ? 0.2 : c === ',' ? 0.3 : 0.6), 0);
 function renderAmount() {
@@ -270,18 +267,14 @@ function renderAmount() {
   input.style.width = wide + 'em';
   arrow.textContent = elegido ? (income ? '↑' : '↓') : '';
   arrow.className = income ? 'in' : 'out';
-  // con esto el tamaño baja solo cuando la cifra no entra
   $('.cifra').style.setProperty('--largo', 0.6 + wide + (elegido ? 0.7 : 0));
 }
-// pone los puntos de miles mientras se escribe, sin mover el cursor de lugar
 function formatAmount(e) {
   const input = nuevo.importe,
     typed = e.inputType && e.inputType !== 'insertFromPaste';
   let text = input.value,
     at = input.selectionStart ?? text.length;
-  // el punto del teclado es la coma de los centavos
   if (typed && e.data === '.') text = text.slice(0, at - 1) + ',' + text.slice(at);
-  // si vino de afuera, "35.000" son miles y "35.50" son centavos, igual que lee money()
   if (!typed) {
     text = text
       .replace(/[^\d.,]/g, '')
@@ -292,7 +285,6 @@ function formatAmount(e) {
   }
   let before = text.slice(0, at).replace(/[^\d,]/g, ''),
     after = text.slice(at).replace(/[^\d,]/g, '');
-  // borrar un punto de miles borra la cifra de al lado
   if (e.inputType === 'deleteContentBackward' && before + after === amountBefore)
     before = before.slice(0, -1);
   let [whole, ...cents] = (before + after).split(',');
@@ -311,7 +303,6 @@ function formatAmount(e) {
   input.setSelectionRange(pos, pos);
 }
 let amountBefore = '';
-// el primer campo sin completar de este paso
 function missing() {
   if (paso === 1)
     return !(money(nuevo.importe.value) > 0) ? nuevo.importe : !elegido ? $('#rubro button') : null;
@@ -321,7 +312,6 @@ function missing() {
 function renderSave() {
   const b = $('#nuevo [type=submit]');
   b.textContent = paso === 1 ? 'Seguir' : 'Guardar ' + (C[elegido][2] ? 'ingreso' : 'egreso');
-  // "Seguir" aparece cuando hay con qué seguir; el extracto se ofrece mientras no se empezó nada
   b.hidden = paso === 1 && !!missing();
   $('#up').hidden = paso === 2 || lista || !!elegido || !!nuevo.importe.value;
   document
@@ -343,7 +333,6 @@ function renderEntry() {
     '">' +
     esc(x === c && mensual ? mensual.name : text) +
     '</button>';
-  // siempre tres y "Todos": llenan una grilla de dos por dos
   const rapidos = state ? Cuaderno.setup(book()).rapidos : [];
   const quick = c && !rapidos.includes(c) ? [c, ...rapidos.slice(0, 2)] : rapidos;
   const toggle =
@@ -353,7 +342,6 @@ function renderEntry() {
     (lista ? 'Menos rubros' : 'Más rubros') +
     arrow +
     '</button>';
-  // la lista completa reemplaza a los rápidos, para no mostrar dos veces lo mismo
   $('#rubro').innerHTML = lista
     ? '<div class="rapidos una">' +
       toggle +
@@ -369,7 +357,6 @@ function renderEntry() {
       '</div>';
   $('#que-es').textContent = c ? mensual?.name || catName(c) : '';
   nuevo.que.parentElement.hidden = !c || !custom(c) || !!mensual;
-  // los fijos ya se repiten solos
   nuevo.mensual.parentElement.hidden = !c || !!mensual || Cuaderno.fijos(book()).includes(c);
   $('#rubro').hidden = nuevo.importe.readOnly = paso === 2;
   $('#paso2').hidden = $('#volver').hidden = paso === 1;
@@ -381,7 +368,6 @@ function goStep(n) {
   lista = false;
   renderEntry();
   scrollTo(0, 0);
-  // al volver no se abre el teclado: capaz solo quiere cambiar el rubro
   if (n === 2)
     (nuevo.que.parentElement.hidden ? $('[data-dia]') : nuevo.que).focus({ preventScroll: true });
 }
@@ -394,7 +380,6 @@ function resetEntry() {
   paso = 1;
   renderEntry();
 }
-// tocar al lado de la cifra también es tocar el campo, y no tiene que cerrar el teclado
 $('.caja').addEventListener('mousedown', (e) => {
   if (e.target !== nuevo.importe) e.preventDefault();
 });
@@ -446,7 +431,7 @@ nuevo.onsubmit = async (event) => {
     draw();
     hint('Anotado: ' + (bill?.name || name || catName(c)) + ' ' + moneyText(amount), true);
     resetEntry();
-    scrollTo(0, 0); // sin foco en el importe: en el teléfono volvería a abrir el teclado
+    scrollTo(0, 0);
   }
 };
 function repaint(k) {
@@ -488,9 +473,6 @@ function weekText(from) {
     +from.slice(8) + (m(from) === m(to) ? '' : ' ' + m(from)) + '–' + +to.slice(8) + ' ' + m(to)
   );
 }
-// los gráficos usan la misma grilla de puntos que el total
-// los apagados crecen de arriba hacia abajo, con la misma curva que detrás del total (importe.js)
-// el cuaderno dice cómo viene el mes; el resumen compara: los últimos 6 meses juntos, o el mes que se toque acá
 let tab = 'cuaderno',
   month = null;
 const mover = barras($('#r-grafico'));
@@ -511,7 +493,6 @@ const monthButton = (m) =>
   fmt(m.date, { month: 'short' }).replace('.', '') +
   '</span></button>';
 const percent = (v, all) => (v / all < 0.005 ? '<1' : Math.round((v / all) * 100)) + '%';
-// cada grupo tiene siempre el mismo color, gaste mucho o poco
 const COLOR = {
   Casa: '#2f78d0',
   Comida: '#cf4f1c',
@@ -523,7 +504,6 @@ const COLOR = {
   'Ahorro y deudas': '#0f7f8c',
   Otros: '#6f7672',
 };
-// un punto por cada 1%, sobre un ancho de cien; lo que existe se ve aunque sea con uno
 function hundred(share, color) {
   const lit = Math.max(1, Math.round(share * 100));
   let c = '';
@@ -531,7 +511,6 @@ function hundred(share, color) {
     c += '<circle cx="' + ((i >> 1) + 0.5) + '" cy="' + ((i % 2) + 0.5) + '" r=".42"/>';
   return '<svg viewBox="0 0 50 2" fill="' + color + '" aria-hidden="true">' + c + '</svg>';
 }
-// una sola tira: llenos los particulares, huecos los de obra social, todos del mismo tamaño
 function strip(part, os) {
   const wide = 50,
     all = part + os,
@@ -578,7 +557,6 @@ function chart() {
     month
       ? e.date.slice(0, 7) === month.slice(0, 7)
       : e.date.slice(0, 7) >= from && e.date.slice(0, 7) <= to;
-  // si se borró todo lo del mes elegido, se vuelve al total
   if (month && !book().entries.some((e) => e.kind !== 'transfer' && inside(e))) month = null;
   const months = [-5, -4, -3, -2, -1, 0].map((d) => {
     const date = Calendario.monthStart(today(), d),
@@ -651,7 +629,6 @@ function showTab(name = tab) {
   $('#grafico').hidden = asking || tab !== 'resumen';
   $('#tabs').hidden = asking;
   document.body.classList.toggle('cuaderno', tab === 'cuaderno' && !asking);
-  // la barra del teléfono sigue el color de arriba de cada pestaña
   const negro = inicio ? !$('#portada').hidden : !asking && tab === 'cuaderno';
   $('meta[name=theme-color]').content = negro ? '#0d0f0e' : '#E5F2EB';
   document
@@ -665,7 +642,6 @@ function showTab(name = tab) {
 function draw() {
   const p = period(anchor),
     week = Calendario.monday(anchor);
-  // con año, el mes va abreviado para que entre en una línea
   $('#mes').textContent =
     view === 'mes' ? monthText(anchor).replace(/^(.{3})\S*(?= \d)/, '$1') : weekText(week);
   document
@@ -677,7 +653,7 @@ function draw() {
   const practice = income.filter((e) => ['part', 'os'].includes(e.category));
   const net = sum(income) - sum(expenses);
   chart();
-  ponerTotal($('#total'), dots(moneyText(Math.abs(net)), net ? net < 0 : null, 58)); // 58 columnas: entra hasta $9.999.999
+  ponerTotal($('#total'), dots(moneyText(Math.abs(net)), net ? net < 0 : null, 58));
   $('#in').textContent = moneyText(sum(income));
   $('#out').textContent = moneyText(sum(expenses));
   $('#list').innerHTML =
@@ -776,7 +752,6 @@ const phrase = (c) =>
   Cuaderno.setup(book()).names[c]
     ? { facu: 'es el sueldo', club: 'es el club o el gimnasio' }[c] || PHRASE[c]
     : PHRASE[c];
-// el texto del banco, reducido a quién fue
 function short(n) {
   const id = n.match(/\d{11}/);
   if (id) return 'Transferencia de …' + id[0].slice(-5, -1);
@@ -798,7 +773,6 @@ const generic = (r) =>
       '',
     )
     .trim();
-// lo que sale una sesión: el divisor común de los últimos cobros a particulares
 function session() {
   const last = book()
     .entries.filter((e) => e.category === 'part')
@@ -809,7 +783,6 @@ function session() {
     g = last.reduce(gcd, 0);
   return last.length > 1 && g >= 1000000 ? g : 0;
 }
-// null: se anota solo. Si no, se pregunta; '' es que no hay sugerencia
 function suggestion(r) {
   const rule = Cuaderno.bankRule(r),
     known = Object.hasOwn(book().rules, rule),
@@ -859,7 +832,6 @@ function startReview(rows, statement) {
   renderReview();
 }
 function proposals() {
-  // lo que no cuenta (pagos de la tarjeta, dólares) no puede ser una anotación
   return Cuaderno.candidates(
     book(),
     review.rows.filter((r) => review.decisions.get(r.id).category !== ''),
@@ -872,7 +844,6 @@ const total = (rows) => rows.reduce((n, r) => n + Math.abs(r.signedAmount), 0);
 function answer(k, c, bill) {
   const rows = sameKey(k),
     later = c === 'luego';
-  // si el archivo no trae signos, el rubro elegido dice si entró o salió
   if (C[c])
     for (const r of rows)
       if (r.unclearDirection) r.signedAmount = Math.abs(r.signedAmount) * (C[c][2] ? 1 : -1);
@@ -887,7 +858,7 @@ function answer(k, c, bill) {
             remember: !generic(r) && c !== 'shab' && !bill,
             label: short(r.description),
           },
-    ); // que un súper sea para shabat depende del día
+    );
   if (review.ask.has(k) && !review.done.has(k)) review.count++;
   review.done.add(k);
   pick = null;
@@ -897,7 +868,6 @@ function card(left, who, when, amount, income, body) {
   const n = review.count + left,
     w = Math.min(n, 30) * 2 - 1,
     h = Math.ceil(n / 30) * 2 - 1;
-  // los mismos puntos que el número: 8 px de paso, uno por medio
   const points = Array.from(
     { length: n },
     (_, i) =>
@@ -1038,7 +1008,6 @@ function renderReview() {
     );
     return;
   }
-  // no queda nada por preguntar: se guarda solo. El cambio de rubro y "Deshacer" están en el cuaderno
   $('#rev').innerHTML = '';
   const active = review;
   setTimeout(async () => {
@@ -1047,7 +1016,6 @@ function renderReview() {
       '<div class="q"><h2>No se pudo guardar</h2><button class="si" id="ok">Probar de nuevo</button><button class="otra" id="cancel">Cancelar</button></div>';
   });
 }
-// mensuales con nombre propio (gimnasio, netflix): el rubro solo no alcanza para saber cuál es
 function billsFor(rows) {
   return rows.length > 1
     ? []
@@ -1107,7 +1075,6 @@ function begin(name, found) {
   }
   startReview(batch.rows, batch.statement);
 }
-// el resumen tiene dólares pero no dice a cuánto los tomó
 function askDollar(name, t) {
   hint('');
   $('#rev').innerHTML =
@@ -1161,7 +1128,6 @@ function selectedMatch() {
   const rows = proposal.rows.filter((r) => review.selected.has(r.id));
   return total(rows) === proposal.target ? { proposal, rows } : null;
 }
-// ---- alquiler a los hijos: un importe por hijo, sin nada que interpretar
 let shares = [],
   shareBill = null,
   sharePeriod;
@@ -1280,7 +1246,6 @@ document.addEventListener('click', async (event) => {
     return;
   }
   if (s.tab) {
-    // tocar de nuevo la pestaña en la que se está vuelve a su comienzo
     if (s.tab === 'anotar' && tab === 'anotar' && paso === 2) {
       goStep(1);
       return;
@@ -1297,7 +1262,7 @@ document.addEventListener('click', async (event) => {
     chart();
     document.querySelectorAll('.col')[at]?.focus({ preventScroll: true });
     return;
-  } // tocarlo de nuevo vuelve al total
+  }
   if (b.id === 'r-todo') {
     const was = month;
     month = null;
@@ -1327,11 +1292,9 @@ document.addEventListener('click', async (event) => {
       openShares();
       return;
     }
-    // tocar el rubro elegido lo desmarca
     mensual = null;
     elegido = s.nuevo === elegido ? null : s.nuevo;
     renderEntry();
-    // si no estaba entre los rápidos, al desmarcarlo ya no se muestra
     $('#rubro [data-nuevo="' + s.nuevo + '"]')?.focus({ preventScroll: true });
     return;
   }
@@ -1397,7 +1360,6 @@ document.addEventListener('click', async (event) => {
   if (s.group) expanded = expanded === s.group ? null : s.group;
   if (s.end) await commit((data) => Cuaderno.stop(data, s.end, anchor.slice(0, 7)));
   if (s.bill) {
-    // un probable todavía no tiene cuenta; en los dos casos el importe lo escribe ella
     const bill = book().bills.find((b) => b.id === s.bill),
       c = bill?.category || s.bill,
       period = anchor.slice(0, 7);
@@ -1614,7 +1576,6 @@ function irA(paso) {
   scrollTo(0, 0);
   $('#inicio-titulo').focus({ preventScroll: true });
 }
-// "Empezar" sube la hoja clara, ya con la primera pregunta, y tapa la portada
 let subiendo = false;
 async function subirHoja() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return irA(1);
@@ -1627,14 +1588,12 @@ async function subirHoja() {
     base = inicio.getBoundingClientRect().top;
   subiendo = true;
   irA(1);
-  // la portada queda quieta donde estaba, atrás, mientras la hoja la tapa
   portada.hidden = false;
   portada.classList.add('saliendo');
   portada.style.top = marco.top - base + 'px';
   portada.style.height = marco.height + 'px';
   inicio.classList.add('subiendo');
   document.documentElement.style.overflow = 'hidden';
-  // el borde de la hoja incluye lo que asoma por arriba (ver .subiendo en el estilo)
   const cuanto = desde - (hoja.getBoundingClientRect().top - 100);
   const pasos = [{ transform: 'translateY(' + cuanto + 'px)' }, { transform: 'none' }];
   const opciones = { duration: 620, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
@@ -1709,10 +1668,9 @@ async function init() {
   }
 }
 init();
-// el ancho visible, sin la barra de desplazamiento, para las esquinas del encabezado
 new ResizeObserver(() =>
   document.documentElement.style.setProperty(
-    '--ancho',
+    '--ancho-sin-barra-de-desplazamiento',
     document.documentElement.clientWidth + 'px',
   ),
 ).observe(document.documentElement);
