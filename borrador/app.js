@@ -1,7 +1,6 @@
-const {C, leer, key, idOf} = Leer;
-const demo = new URLSearchParams(location.search).has('ejemplo');
-const notebook = demo ? 'ejemplo' : 'personal';
-const today = () => demo ? '2026-07-16' : Calendario.today();
+const {C, key, idOf} = Leer;
+const notebook = 'personal';
+const today = () => Calendario.today();
 const $ = selector => document.querySelector(selector);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const moneyText = cents => '$' + Math.round(cents / 100).toLocaleString('es-AR');
@@ -18,8 +17,8 @@ function hint(s, undo = false) {
   $('#hint').textContent = s; $('#undo').hidden = !undo;
   if (undo) undoTimer = setTimeout(() => hint(''), 10000);
 }
-let db, state, anchor = today(), view = 'mes', expanded, draft = [], fixes = new Map();
-let pick = null, todos = false, review = null, pendingBill = null, busy = false;
+let db, state, anchor = today(), view = 'mes', expanded;
+let pick = null, review = null, busy = false;
 const book = () => state.book;
 function seed() {
   let rules = {};
@@ -27,11 +26,7 @@ function seed() {
     const old = JSON.parse(localStorage.getItem('monero.reglas') || '{}');
     for (const [k, v] of Object.entries(old)) if (v === '' || Object.hasOwn(C, v)) rules[k] = v;
   } catch {}
-  const data = Cuaderno.empty(demo ? {} : rules);
-  if (demo) for (const [d, c, a] of ejemplo) Cuaderno.entry(data, {
-    date: Calendario.offset('2026-07-01', d - 1), category:c, amount:Cuaderno.cents(a),
-    kind:C[c][2] ? 'income' : 'expense', monthly:['alq','exp','facu','gas','hijosalq','club','cisi','agua','inmo','luz'].includes(c)
-  });
+  const data = Cuaderno.empty(rules);
   return {revision:0, book:data, undo:null};
 }
 async function commit(change, undo = false) {
@@ -82,31 +77,141 @@ function groups(entries) {
       (expanded === k ? (list.sort((a,b) => b.date.localeCompare(a.date)), k === 'hijo' || k === 'hijosalq' ? byChild(list) : list.map(details).join('')) : '');
   }).join('');
 }
-// ---- elegir rubro: primero los que más usa, el resto con "Más"
+// ---- elegir rubro: siempre agrupados y siempre en el mismo lugar
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 function opener(k, text) {
   return '<button type="button" class="abre" data-abre="' + esc(k) + '" aria-expanded="' + (pick === k) + '">' + esc(text) + arrow + '</button>';
 }
-// cuando todavía no hay historial que desempate: primero lo que se paga seguido y el banco no explica solo
-const COMUNES = ['sup','sal','verd','shab','salud','reg','ropa','hijo','part','os','facu','horas'];
-const rank = c => (COMUNES.indexOf(c)+1) || COMUNES.length+1;
-function chips(k, {income, current, none, bills = [], first = []}) {
-  // lo ya anotado más lo contestado en el extracto que se está revisando
-  const used = [...book().entries, ...(review ? review.decisions.values() : [])];
-  const uses = c => used.filter(e => e.category === c).length;
-  let list = Object.keys(C).filter(c => (income === undefined || !!C[c][2] === income) && (c !== 'efvo' || c === current))
-    .sort((a,b) => (b === current)-(a === current) || first.includes(b)-first.includes(a) || uses(b)-uses(a) || rank(a)-rank(b));
-  const more = !todos && list.length > 8;
-  // "Otros" siempre a la vista: es la salida cuando ningún rubro va
-  if (more) { const others = income === undefined ? ['otro','otroin'] : [income ? 'otroin' : 'otro']; list = [...list.filter(c => !others.includes(c) || c === current).slice(0,7-others.length),...others.filter(c => c !== current)]; }
-  const chip = (c,text,bill = '') => '<button type="button" data-para="' + esc(k) + '" data-pon="' + c + '" data-mensual="' + bill + '" aria-pressed="' + (c === current) + '">' + esc(text) + '</button>';
-  return '<div class="chips">' + bills.map(b => chip(b.category,billName(b),b.id)).join('') + list.map(c => chip(c,C[c][0])).join('') +
-    (more ? '<button type="button" class="mas" data-todos="' + esc(k) + '">Más</button>' : none ? chip('','No contar') : '') + '</div>';
+const GRUPOS = [
+  ['Consultorio', ['part','os']],
+  ['Otros trabajos', ['facu','horas','otroin']],
+  ['Casa', ['alq','exp','luz','agua','gas','inmo','seg','mueb']],
+  ['Comida', ['sup','verd','shab']],
+  ['Hijos y regalos', ['hijo','hijosalq','reg']],
+  ['Personal', ['salud','ropa','sus']],
+  ['Salidas y viajes', ['sal','vac']],
+  ['Club y comunidad', ['club','cisi','don']],
+  ['Otros', ['imp','efvo','otro']]
+];
+// primero lo que entra, después lo que sale
+function grouped(list, chip) {
+  return [true,false].map(income => {
+    const groups = GRUPOS.map(([name,all]) => [name, all.filter(c => list.includes(c) && !!C[c][2] === income)]).filter(g => g[1].length);
+    return groups.length ? '<p class="sentido ' + (income ? 'in">Ingreso' : 'out">Egreso') + '</p>' + groups.map(([name,cs]) =>
+      '<div class="grupo" role="group" aria-label="' + name + '"><span>' + name + '</span><div class="chips">' + cs.map(chip).join('') + '</div></div>').join('') : '';
+  }).join('');
 }
-function repaint(k) { if (k[0] === '#') preview(); else if (k[0] === '@') draw(); else renderReview(); }
+function chips(k, {income, current, none, bills = []}) {
+  const list = Object.keys(C).filter(c => (income === undefined || !!C[c][2] === income) && (c !== 'efvo' || c === current));
+  const chip = (c,text,bill = '') => '<button type="button" data-para="' + esc(k) + '" data-pon="' + c + '" data-mensual="' + bill + '" aria-pressed="' + (c === current) + '">' + esc(text) + '</button>';
+  return '<div class="rubros">' + (bills.length ? '<div class="chips">' + bills.map(b => chip(b.category,billName(b),b.id)).join('') + '</div>' : '') +
+    grouped(list,c => chip(c,C[c][0])) + (none ? '<div class="chips">' + chip('','No contar') + '</div>' : '') + '</div>';
+}
+// ---- anotar, en dos pasos: cuánto y qué fue; después, cuándo
+let paso = 1, elegido = null, lista = false, mensual = null; // mensual: el que se está confirmando desde el cuaderno
+const RAPIDOS = ['part','os','sup'], nuevo = $('#nuevo');
+// el importe es un campo común con la tipografía de puntos (puntos.ttf): cada columna mide 0,1 em
+const largo = text => [...text].reduce((n,c) => n + (c === '.' ? .2 : c === ',' ? .3 : .6),0);
+function renderAmount() {
+  const input = nuevo.importe, arrow = $('#flecha'), income = elegido && !!C[elegido][2], wide = largo(input.value || '0') + .1;
+  input.style.width = wide + 'em';
+  arrow.textContent = elegido ? income ? '↑' : '↓' : '';
+  arrow.className = income ? 'in' : 'out';
+  // con esto el tamaño baja solo cuando la cifra no entra
+  $('.cifra').style.setProperty('--largo',.6 + wide + (elegido ? .7 : 0));
+}
+// pone los puntos de miles mientras se escribe, sin mover el cursor de lugar
+function formatAmount(e) {
+  const input = nuevo.importe, typed = e.inputType && e.inputType !== 'insertFromPaste';
+  let text = input.value, at = input.selectionStart ?? text.length;
+  // el punto del teclado es la coma de los centavos
+  if (typed && e.data === '.') text = text.slice(0,at-1) + ',' + text.slice(at);
+  // si vino de afuera, "35.000" son miles y "35.50" son centavos, igual que lee money()
+  if (!typed) { text = text.replace(/[^\d.,]/g,'').replace(/[.,](\d{1,2})$/,';$1').replace(/[.,]/g,'').replace(';',','); at = text.length; }
+  let before = text.slice(0,at).replace(/[^\d,]/g,''), after = text.slice(at).replace(/[^\d,]/g,'');
+  // borrar un punto de miles borra la cifra de al lado
+  if (e.inputType === 'deleteContentBackward' && before + after === amountBefore) before = before.slice(0,-1);
+  let [whole,...cents] = (before + after).split(',');
+  const zeros = whole.length - whole.replace(/^0+(?=\d)/,'').length;
+  whole = whole.slice(zeros,zeros+9);
+  const dec = cents.length ? ',' + cents.join('').slice(0,2) : '';
+  if (dec && !whole) { whole = '0'; before = '0' + before; }
+  amountBefore = whole + dec;
+  input.value = whole.replace(/\B(?=(\d{3})+$)/g,'.') + dec;
+  let left = Math.max(0,before.length - zeros), pos = 0;
+  while (left && pos < input.value.length) if (input.value[pos++] !== '.') left--;
+  input.setSelectionRange(pos,pos);
+}
+let amountBefore = '';
+// el primer campo sin completar de este paso
+function missing() {
+  if (paso === 1) return !(money(nuevo.importe.value) > 0) ? nuevo.importe : !elegido ? $('#rubro button') : null;
+  if (custom(elegido) && !mensual && !nuevo.que.value.trim()) return nuevo.que;
+  return nuevo.fecha.value ? null : nuevo.fecha;
+}
+function renderSave() {
+  const b = $('#nuevo [type=submit]');
+  b.textContent = paso === 1 ? 'Seguir' : 'Guardar ' + (C[elegido][2] ? 'ingreso' : 'egreso');
+  // "Seguir" aparece cuando hay con qué seguir; el extracto se ofrece mientras no se empezó nada
+  b.hidden = paso === 1 && !!missing();
+  $('#up').hidden = paso === 2 || lista || !!elegido || !!nuevo.importe.value;
+  document.querySelectorAll('[data-dia]').forEach(x => x.setAttribute('aria-pressed',Calendario.offset(today(),+x.dataset.dia) === nuevo.fecha.value));
+}
+function renderEntry() {
+  const c = elegido;
+  const button = (x,text = C[x][0]) => '<button type="button" data-nuevo="' + x + '" aria-pressed="' + (x === c) + '">' + esc(x === c && mensual ? mensual.name : text) + '</button>';
+  // siempre tres y "Todos": llenan una grilla de dos por dos
+  const quick = c && !RAPIDOS.includes(c) ? [c,...RAPIDOS.slice(0,2)] : RAPIDOS;
+  const toggle = '<button type="button" class="abre" data-lista aria-expanded="' + lista + '">' + (lista ? 'Menos rubros' : 'Más rubros') + arrow + '</button>';
+  // la lista completa reemplaza a los rápidos, para no mostrar dos veces lo mismo
+  $('#rubro').innerHTML = lista
+    ? '<div class="rapidos una">' + toggle + '</div><div class="rubros">' + grouped(Object.keys(C).filter(x => x !== 'efvo' && x !== 'imp'),x => button(x)) + '</div>'
+    : '<div class="rapidos">' + quick.map(x => button(x,x === 'part' ? 'Paciente' : undefined)).join('') + toggle + '</div>';
+  $('#que-es').textContent = c ? mensual?.name || C[c][0] : '';
+  nuevo.que.parentElement.hidden = !c || !custom(c) || !!mensual;
+  // los fijos ya se repiten solos
+  nuevo.mensual.parentElement.hidden = !c || !!mensual || Cuaderno.FIJOS.includes(c);
+  $('#rubro').hidden = nuevo.importe.readOnly = paso === 2;
+  $('#paso2').hidden = $('#volver').hidden = paso === 1;
+  renderAmount(); renderSave();
+}
+function goStep(n) {
+  paso = n; lista = false; renderEntry(); scrollTo(0,0);
+  // al volver no se abre el teclado: capaz solo quiere cambiar el rubro
+  if (n === 2) (nuevo.que.parentElement.hidden ? $('[data-dia]') : nuevo.que).focus({preventScroll:true});
+}
+function resetEntry() {
+  nuevo.reset(); nuevo.fecha.value = today(); amountBefore = '';
+  elegido = mensual = null; lista = false; paso = 1;
+  renderEntry();
+}
+// tocar al lado de la cifra también es tocar el campo, y no tiene que cerrar el teclado
+$('.caja').addEventListener('mousedown',e => { if (e.target !== nuevo.importe) e.preventDefault(); });
+$('.caja').addEventListener('click',e => {
+  if (e.target === nuevo.importe || document.activeElement === nuevo.importe) return;
+  nuevo.importe.focus(); nuevo.importe.setSelectionRange(nuevo.importe.value.length,nuevo.importe.value.length);
+});
+nuevo.oninput = e => {
+  if (e.target === nuevo.importe) { formatAmount(e); renderAmount(); }
+  renderSave();
+};
+nuevo.onsubmit = async event => {
+  event.preventDefault();
+  if (busy || review) return;
+  const falta = missing();
+  if (falta) { falta.focus(); return; }
+  if (paso === 1) { goStep(2); return; }
+  const c = elegido, bill = mensual, date = nuevo.fecha.value, amount = Cuaderno.cents(money(nuevo.importe.value));
+  const name = bill ? bill.label : custom(c) ? nuevo.que.value.trim() : '';
+  if (await commit(data => Cuaderno.entry(data,{date, category:c, amount, label:name, billName:name, billId:bill?.id, occurrence:bill?.period,
+    kind:C[c][2] ? 'income' : 'expense', monthly:nuevo.mensual.checked}))) {
+    anchor = date; draw(); hint('Anotado: ' + (bill?.name || name || C[c][0]) + ' ' + moneyText(amount),true);
+    resetEntry(); scrollTo(0,0); // sin foco en el importe: en el teléfono volvería a abrir el teclado
+  }
+};
+function repaint(k) { if (k[0] === '@') draw(); else renderReview(); }
 async function choose(k, c, bill) {
-  pick = null; todos = false;
-  if (k[0] === '#') { pendingBill = null; fixes.set(+k.slice(1),c); preview(); return; }
+  pick = null;
   if (k[0] === '@') {
     if (await commit(data => {
       const item = data.entries.find(x => x.id === k.slice(1));
@@ -126,19 +231,87 @@ function weekText(from) {
   const to = Calendario.offset(from,6), m = d => fmt(d,{month:'short'});
   return +from.slice(8) + (m(from) === m(to) ? '' : ' ' + m(from)) + '–' + +to.slice(8) + ' ' + m(to);
 }
+// los gráficos usan la misma grilla de puntos que el total
+// los apagados crecen de arriba hacia abajo, con la misma curva que detrás del total (importe.js)
+// el cuaderno dice cómo viene el mes; el resumen compara: los últimos 6 meses juntos, o el mes que se toque acá
+let tab = 'cuaderno', month = null;
+const mover = barras($('#r-grafico'));
+const monthButton = m => '<button type="button" class="col" aria-pressed="' + (m.date === month) + '" data-mes="' + m.date + '"' + (m.income || m.expense ? '' : ' disabled') +
+  ' aria-label="' + fmt(m.date,{month:'long'}) + ': entró ' + moneyText(m.income) + ', salió ' + moneyText(m.expense) + '"><span>' + fmt(m.date,{month:'short'}).replace('.','') + '</span></button>';
+const percent = (v, all) => (v/all < .005 ? '<1' : Math.round(v/all*100)) + '%';
+// cada grupo tiene siempre el mismo color, gaste mucho o poco
+const COLOR = {'Casa':'#2f78d0','Comida':'#cf4f1c','Hijos y regalos':'#12805c','Personal':'#b07400','Salidas y viajes':'#c43f77','Club y comunidad':'#6b8e00','Otros':'#6f7672'};
+// un punto por cada 1%, sobre un ancho de cien; lo que existe se ve aunque sea con uno
+function hundred(share, color) {
+  const lit = Math.max(1,Math.round(share*100));
+  let c = '';
+  for (let i = 0; i < lit; i++) c += '<circle cx="' + ((i>>1)+.5) + '" cy="' + (i%2+.5) + '" r=".42"/>';
+  return '<svg viewBox="0 0 50 2" fill="' + color + '" aria-hidden="true">' + c + '</svg>';
+}
+// una sola tira: llenos los particulares, huecos los de obra social, todos del mismo tamaño
+function strip(part, os) {
+  const wide = 50, all = part + os, full = part && os ? Math.min(wide-1,Math.max(1,Math.round(part/all*wide))) : part ? wide : 0;
+  let c = '';
+  for (let x = 0; x < wide; x++) for (let y = 0; y < 4; y++)
+    c += '<circle cx="' + (x+.5) + '" cy="' + (y+.5) + (x < full ? '" r=".42"/>' : '" r=".35" class="hueco"/>');
+  const side = (name,v,hollow) => '<p><i' + (hollow ? ' class="hueco"' : '') + '></i><b>' + percent(v,all) + '</b> ' + name + '<small>' + moneyText(v) + '</small></p>';
+  return '<svg class="tira" viewBox="0 0 ' + wide + ' 4" aria-hidden="true">' + c + '</svg><div class="lados">' + side(C.part[0],part) + side(C.os[0],os,true) + '</div>';
+}
+function chart() {
+  const from = Calendario.monthStart(today(),-5).slice(0,7), to = today().slice(0,7);
+  const inside = e => month ? e.date.slice(0,7) === month.slice(0,7) : e.date.slice(0,7) >= from && e.date.slice(0,7) <= to;
+  // si se borró todo lo del mes elegido, se vuelve al total
+  if (month && !book().entries.some(e => e.kind !== 'transfer' && inside(e))) month = null;
+  const months = [-5,-4,-3,-2,-1,0].map(d => {
+    const date = Calendario.monthStart(today(),d), list = book().entries.filter(e => e.date.slice(0,7) === date.slice(0,7));
+    const of = kind => sum(list.filter(e => e.kind === kind));
+    return {date, income:of('income'), expense:of('expense')};
+  });
+  const shown = book().entries.filter(inside), of = test => sum(shown.filter(test));
+  const income = of(e => e.kind === 'income'), expense = of(e => e.kind === 'expense'), net = income - expense;
+  const max = Math.max(...months.flatMap(m => [m.income,m.expense]));
+  $('#r-titulo').textContent = month ? monthText(month) : 'Últimos 6 meses';
+  $('#r-todo').hidden = !month;
+  $('#r-frase').textContent = !max ? 'Todavía no hay nada' : net ? (net > 0 ? 'Te quedaron ' : 'Te faltaron ') + moneyText(Math.abs(net)) : 'Entró lo mismo que salió';
+  $('#r-meses').hidden = !max;
+  $('#r-in').textContent = moneyText(income); $('#r-out').textContent = moneyText(expense);
+  $('#r-barras').innerHTML = months.map(monthButton).join('');
+  if (max) mover(months.map(m => [m.income/max,m.expense/max]),months.findIndex(m => m.date === month));
+  const part = of(e => e.category === 'part'), os = of(e => e.category === 'os');
+  const spent = GRUPOS.map(([name,all]) => [name,of(e => e.kind === 'expense' && all.includes(e.category))]).filter(p => p[1]).sort((a,b) => b[1]-a[1]);
+  $('#r-detalle').innerHTML = !max ? '<p class="nada">Cuando anotes algo, el resumen aparece acá. <button data-tab="anotar">Anotar algo</button></p>' :
+    '<h2>En qué se fue</h2>' + (spent.length ? '<ol class="fue">' + spent.map(([name,v]) => '<li><b>' + percent(v,expense) + '</b><span>' + name + '</span><small>' + moneyText(v) + '</small>' + hundred(v/expense,COLOR[name]) + '</li>').join('') + '</ol>'
+      : '<p class="nada">No hay gastos anotados en ' + (month ? 'este mes' : 'estos meses') + '.</p>');
+  $('#r-consultorio').innerHTML = part + os ? '<h2>De dónde vino lo del consultorio</h2>' + strip(part,os) : '';
+}
+function showTab(name = tab) {
+  tab = name;
+  // mientras se contesta el extracto no hay otra cosa en pantalla
+  const asking = !!review || !!$('#dolar');
+  for (const id of ['cuaderno','anotar']) $('#'+id).hidden = asking || tab !== id;
+  $('#grafico').hidden = asking || tab !== 'resumen';
+  $('#tabs').hidden = asking;
+  document.body.classList.toggle('cuaderno',tab === 'cuaderno' && !asking);
+  // la barra del teléfono sigue el color de arriba de cada pestaña
+  $('meta[name=theme-color]').content = asking || tab !== 'cuaderno' ? '#E5F2EB' : '#0d0f0e';
+  document.querySelectorAll('#tabs [data-tab]').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current'));
+}
 function draw() {
   const p = period(anchor), week = Calendario.monday(anchor);
-  $('#mes').textContent = view === 'mes' ? monthText(anchor) : weekText(week);
+  // con año, el mes va abreviado para que entre en una línea
+  $('#mes').textContent = view === 'mes' ? monthText(anchor).replace(/^(.{3})\S*(?= \d)/,'$1') : weekText(week);
   document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === view));
   const all = book().entries.filter(e => period(e.date) === p);
   const income = all.filter(e => e.kind === 'income'), expenses = all.filter(e => e.kind === 'expense');
   const practice = income.filter(e => ['part','os'].includes(e.category));
   const net = sum(income) - sum(expenses);
-  $('#total').innerHTML = dots(moneyText(Math.abs(net)),net < 0);
+  chart();
+  ponerTotal($('#total'),dots(moneyText(Math.abs(net)),net ? net < 0 : null,58)); // 58 columnas: entra hasta $9.999.999
   $('#in').textContent = moneyText(sum(income)); $('#out').textContent = moneyText(sum(expenses));
   $('#list').innerHTML = (income.length ? '<h3>Ingresos</h3>' : '') +
     (practice.length ? '<div class="cons"><div class="r padre"><b>Ingresos de consultorio</b><span class="in">' + moneyText(sum(practice)) + '</span></div>' + groups(practice) + '</div>' : '') +
-    groups(income.filter(e => !practice.includes(e))) + (expenses.length ? '<h3>Gastos</h3>' + groups(expenses) : '');
+    groups(income.filter(e => !practice.includes(e))) + (expenses.length ? '<h3>Gastos</h3>' + groups(expenses) : '') +
+    (income.length || expenses.length ? '' : '<p class="nada">No hay nada anotado en ' + (view === 'mes' ? 'este mes' : 'esta semana') + '. <button data-tab="anotar">Anotar algo</button></p>');
   const cash = all.filter(e => e.category === 'efvo');
   $('#pend').innerHTML = cash.length ? '<details><summary>Retiros de efectivo <span>' + moneyText(sum(cash)) + '</span></summary>' + cash.map(details).join('') + '</details>' : '';
   const due = Cuaderno.due(book(),anchor.slice(0,7)).concat(Cuaderno.probables(book(),anchor.slice(0,7),today().slice(0,7)));
@@ -148,58 +321,7 @@ function draw() {
   $('#later').hidden = !pending.length || !!review;
   $('#later').textContent = 'Revisar pendientes (' + pending.length + ')';
 }
-// no adivinar: sin rubro claro, o un alquiler con algo más escrito (puede ser la parte de un hijo o un cobro)
-function doubtful(x, i) {
-  if (fixes.has(i) || Object.hasOwn(book().rules, key(x.name))) return false;
-  if (x.c === 'alq') return /cobr|hij/.test(key($('#txt').value)) || !!key(x.name).replace(/\b(alquiler|del|el|de|pague)\b/g,'').trim();
-  return custom(x.c) || !!x.unsure;
-}
-function direction(x, i) {
-  const income = !!C[x.c][2];
-  return '<button type="button" class="dir ' + (income ? 'in' : 'out') + '" data-flip="' + i + '" aria-label="' + (income ? 'Entra' : 'Sale') + '. Cambiar">' +
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (income ? 'm5 12 7-7 7 7M12 19V5' : 'M12 5v14m7-7-7 7-7-7') + '"/></svg></button>';
-}
-const childName = s => s.replace(/(?<!\p{L})(le|les|pasé|pase|pagué|pague|transferí|a|al|del|de|el|alquiler|hijos?|hijas?|mi|para)(?!\p{L})/giu,' ').replace(/\s+/g,' ').trim();
-function preview() {
-  // un nombre que ya apareció en una tarjeta adicional es un hijo: "andres 5000"
-  const kids = Object.fromEntries(book().rows.map(cardName).filter(Boolean).map(n => [key(n),'hijo']));
-  const learned = Object.assign(kids,Object.fromEntries(Object.entries(book().rules).filter(([k,v]) => !k.startsWith('b ') && C[v])));
-  draft = leer($('#txt').value, {today:today(), learned, last:(k,name,date) => {
-    const bills = book().bills.filter(b => b.key === k && b.start <= date.slice(0,7) && (!b.end || date.slice(0,7) < b.end));
-    const bill = bills.find(b => Cuaderno.sameBill(k,b.name,name)) || (bills.length === 1 && k !== 'sus' ? bills[0] : null);
-    const e = book().entries.filter(e => e.date <= date && (bill ? e.billId === bill.id : idOf(e.category,e.label) === k)).sort((a,b) => b.date.localeCompare(a.date))[0];
-    return e && {a:e.amount/100, regular:!!bill};
-  }});
-  draft.forEach((x,i) => {if (fixes.has(i)) x.c = fixes.get(i);});
-  const bill = book().bills.find(b => b.id === pendingBill?.id);
-  if (bill && draft.length === 1 && key(draft[0].name) === pendingBill.name) {
-    draft[0].c = bill.category; draft[0].name = billName(bill);
-  } else pendingBill = null;
-  const asks = draft.map(doubtful);
-  if (draft.length) $('#reparto').hidden = true;
-  $('#pre').innerHTML = draft.map((x,i) => '<div>' + direction(x,i) + opener('#'+i,asks[i] ? '¿Qué fue?' : C[x.c][0]) + '<span>' + (x.invalidDate ? 'Fecha inválida' : x.d === today() ? '' : dateText(x.d)) +
-    '</span><span>' + (x.a ? moneyText(Cuaderno.cents(x.a)) : '<span class="mal">falta el importe</span>') + '</span></div>' + (pick === '#'+i || (pick === null && i === asks.indexOf(true)) ? chips('#'+i,{current:asks[i] ? undefined : x.c, first:x.c === 'alq' ? ['hijosalq','alq'] : []}) : '')).join('') +
-    (draft.length ? '<button type="submit"' + (asks.includes(true) ? ' disabled' : '') + '>Guardar</button>' : '');
-  hint(draft.some(x => x.usd) ? 'Ingresá el importe en pesos.' : draft.some(x => x.unsure || x.tiny) ? 'Revisá el rubro y el importe antes de guardar.' : '');
-}
-$('#txt').oninput = () => {pick = null; fixes.clear(); preview();};
-$('#f').onsubmit = async event => {
-  event.preventDefault();
-  if (busy || review) return;
-  preview();
-  if (!draft.length || draft.some(x => !(x.a > 0) || x.invalidDate || x.usd) || draft.some(doubtful)) return;
-  const items = draft.slice(), corrections = new Map(fixes), selectedBill = pendingBill;
-  $('#f').inert = true;
-  if (await commit(data => items.forEach((x,i) => {
-    Cuaderno.entry(data, {date:x.d, category:x.c, amount:Cuaderno.cents(x.a), label:custom(x.c) || x.c === 'hijo' ? x.name : x.c === 'hijosalq' ? childName(x.name) : '',
-      kind:C[x.c][2] ? 'income' : 'expense', monthly:x.monthly, billId:selectedBill?.id, occurrence:selectedBill?.period, billName:x.name});
-    if (corrections.has(i) && x.name) data.rules[key(x.name)] = x.c;
-  }))) {
-    anchor = items.map(x => x.d).sort().at(-1); $('#txt').value = ''; pendingBill = null; fixes.clear(); preview(); draw(); hint('Anotado',true);
-  }
-  $('#f').inert = false;
-};
-const PHRASE = {os:'es de la obra social',part:'es de un paciente',facu:'es el sueldo de la facultad',horas:'es de un curso o el libro',otroin:'es otro ingreso',luz:'es la luz',alq:'es el alquiler',exp:'son las expensas',agua:'es el agua',gas:'es el gas',cisi:'es CISI',inmo:'es el registro inmobiliario',hijosalq:'es el alquiler a los hijos',sup:'es comida',verd:'es la verdulería',shab:'es para shabat',sal:'es una salida',reg:'es un regalo',hijo:'es de los hijos',vac:'son las vacaciones',club:'es el club',don:'es una donación',ropa:'es ropa',imp:'son impuestos',sus:'es una suscripción',seg:'es el seguro',salud:'es de farmacia o salud',otro:'es otro gasto'};
+const PHRASE = {os:'es de la obra social',part:'es de un paciente',facu:'es el sueldo de la facultad',horas:'es de un curso o el libro',otroin:'es otro ingreso',luz:'es la luz',alq:'es el alquiler',exp:'son las expensas',agua:'es el agua',gas:'es el gas',cisi:'es CISI',inmo:'es el registro inmobiliario',hijosalq:'es el alquiler a los hijos',sup:'es comida',verd:'es la verdulería',shab:'es para shabat',sal:'es una salida',reg:'es un regalo',hijo:'es de los hijos',vac:'son las vacaciones',club:'es el club',don:'es una donación',ropa:'es ropa',imp:'son impuestos',sus:'es una suscripción',seg:'es el seguro',mueb:'son muebles',salud:'es de farmacia o salud',otro:'es otro gasto'};
 // el texto del banco, reducido a quién fue
 function short(n) {
   const id = n.match(/\d{11}/);
@@ -234,7 +356,7 @@ function classify(r) {
 }
 function startReview(rows, statement) {
   review = {rows:structuredClone(rows), statement, decisions:new Map(), rejected:new Set(), keys:new Map(), ask:new Map(), done:new Set(), selected:new Set(), count:0};
-  pick = null; todos = false; hint('');
+  pick = null; hint('');
   for (const r of review.rows) classify(r);
   renderReview();
 }
@@ -253,7 +375,7 @@ function answer(k, c, bill) {
   for (const r of rows) review.decisions.set(r.id,later ? {category:'pending'} : {category:c, billId:bill || undefined,
     remember:!generic(r) && c !== 'shab' && !bill, label:short(r.description)}); // que un súper sea para shabat depende del día
   if (review.ask.has(k) && !review.done.has(k)) review.count++;
-  review.done.add(k); pick = null; todos = false; renderReview();
+  review.done.add(k); pick = null; renderReview();
 }
 function card(left, who, when, amount, income, body) {
   const n = review.count + left, w = Math.min(n,30)*2-1, h = Math.ceil(n/30)*2-1;
@@ -265,12 +387,11 @@ function card(left, who, when, amount, income, body) {
 }
 const when = rows => (rows.length > 1 ? rows.length + ' veces' : longDay(rows[0].date)) + (rows[0].detail ? ', ' + rows[0].detail : '');
 function renderReview() {
-  for (const id of ['reparto','otro-cuaderno','up','f','pend','mensuales','list','later']) $('#'+id).hidden = !!review || id === 'reparto';
-  if (!review) { document.body.classList.remove('uno'); $('#rev').innerHTML = ''; draw(); return; }
+  if (!review) { $('#rev').innerHTML = ''; showTab(); draw(); return; }
+  showTab();
   const matches = proposals(), queue = [...review.ask].filter(([k]) => !review.done.has(k) && sameKey(k).length)
     .sort((a,b) => !!b[1]-!!a[1] || total(sameKey(b[0]))-total(sameKey(a[0])));
   const left = matches.length + queue.length;
-  document.body.classList.toggle('uno',!!left);
   if (matches.length) {
     const o = matches[0], note = book().entries.find(e => e.id === o.entryId), income = note.kind === 'income';
     const exact = o.rows.filter(r => Math.abs(r.signedAmount) === o.target), reject = 'data-reject="' + (o.duplicateOf || o.entryId) + '"';
@@ -315,16 +436,17 @@ async function saveReview() {
     }
   })) {
     anchor = active.rows.map(r => r.date).sort().at(-1) || anchor;
-    review = null; renderReview(); preview(); hint('Guardado',true);
+    review = null; tab = 'cuaderno'; renderReview(); hint('Guardado',true);
     return true;
   }
   return false;
 }
 function begin(name, found) {
+  $('#rev').innerHTML = ''; showTab();
   const batch = Cuaderno.prepare(book(),name,found);
   if (batch.previous) {
     anchor = book().rows.filter(r => r.statementId === batch.previous.id).map(r => r.date).sort().at(-1) || anchor;
-    pick = null; draw(); hint('Ya lo habías subido'); return;
+    pick = null; showTab('cuaderno'); draw(); hint('Ya lo habías subido'); return;
   }
   if (!batch.rows.length) { hint('No encontré movimientos en ese archivo.'); return; }
   startReview(batch.rows,batch.statement);
@@ -332,7 +454,8 @@ function begin(name, found) {
 // el resumen tiene dólares pero no dice a cuánto los tomó
 function askDollar(name, t) {
   hint('');
-  $('#rev').innerHTML = '<form class="q" id="dolar"><h2>Hay USD ' + t.usd.toLocaleString('es-AR') + ' en el resumen. ¿A cuánto está el dólar?</h2><input inputmode="decimal" aria-label="Pesos por dólar" autocomplete="off"><button class="si">Seguir</button></form>';
+  $('#rev').innerHTML = '<form class="q" id="dolar"><h2>Hay USD ' + t.usd.toLocaleString('es-AR') + ' en el resumen. ¿A cuánto está el dólar?</h2><input inputmode="decimal" aria-label="Pesos por dólar" autocomplete="off"><button class="si">Seguir</button><button type="button" class="otra" id="cancel">Cancelar</button></form>';
+  showTab();
   $('#dolar').onsubmit = e => {
     e.preventDefault();
     const v = money($('#dolar input').value);
@@ -372,7 +495,8 @@ function selectedMatch() {
   return total(rows) === proposal.target ? {proposal,rows} : null;
 }
 // ---- alquiler a los hijos: un importe por hijo, sin nada que interpretar
-let shares = [], shareBill = null;
+let shares = [], shareBill = null, sharePeriod;
+function showShares(on) { $('#nuevo').hidden = on; $('#reparto').hidden = !on; renderSave(); if (on) $('#up').hidden = true; }
 function kids() {
   const names = [...book().rows.map(cardName), ...book().entries.filter(e => e.category === 'hijosalq' || e.category === 'hijo').map(child)].filter(Boolean);
   return [...new Map(names.map(n => [key(n), n.replace(/^\p{L}/u,l => l.toUpperCase())])).values()];
@@ -383,13 +507,13 @@ function renderShares() {
     '<input data-i="' + i + '" data-k="amount" aria-label="Importe" placeholder="$" inputmode="decimal" autocomplete="off" value="' + esc(x.amount) + '"></div>').join('') +
     '<button type="button" class="otro-hijo" data-mas-hijo>Agregar hijo</button><p class="suma">Total <b id="suma">' + moneyText(Cuaderno.cents(total)) + '</b></p>' +
     '<button type="submit">Guardar</button><button type="button" data-cerrar>Cancelar</button>';
-  $('#reparto').hidden = false;
+  showShares(true);
 }
-function openShares(bill) {
-  shareBill = bill || null;
+function openShares(bill, period = today().slice(0,7)) {
+  shareBill = bill || null; sharePeriod = period;
   const names = kids();
   shares = (names.length ? names : ['','']).map(name => ({name, amount:''}));
-  $('#txt').value = ''; preview(); renderShares();
+  renderShares();
   $('#reparto').querySelector('[data-k=' + (names.length ? 'amount' : 'name') + ']').focus();
 }
 $('#reparto').oninput = e => {
@@ -400,25 +524,43 @@ $('#reparto').onsubmit = async event => {
   event.preventDefault();
   const filled = shares.filter(x => x.amount.trim());
   if (!filled.length || filled.some(x => !(money(x.amount) > 0))) return hint('Revisá los importes.');
-  const period = anchor.slice(0,7), date = period === today().slice(0,7) ? today() : Calendario.monthStart(anchor);
+  const period = sharePeriod, date = period === today().slice(0,7) ? today() : period + '-01';
   if (await commit(data => filled.forEach(x => Cuaderno.entry(data,{date, category:'hijosalq', label:x.name.trim(), billName:'',
     amount:Cuaderno.cents(money(x.amount)), kind:'expense', billId:shareBill?.id, occurrence:period})))) {
-    $('#reparto').hidden = true; draw(); hint('Anotado',true);
+    anchor = date; showShares(false); resetEntry(); draw(); hint('Anotado: Alquiler a los hijos',true);
   }
 };
 document.addEventListener('click',async event => {
   const b = event.target.closest('button'); if (!b || busy || !state) return;
   const s = b.dataset;
-  if (s.flip !== undefined) {
-    const i = +s.flip; fixes.set(i,C[draft[i].c][2] ? 'otro' : 'otroin'); pick = '#'+i; todos = false; preview(); return;
-  }
   if (s.masHijo !== undefined) { shares.push({name:'', amount:''}); renderShares(); return; }
-  if (s.cerrar !== undefined) { $('#reparto').hidden = true; return; }
+  if (s.cerrar !== undefined) { showShares(false); return; }
   if (s.abre !== undefined) {
-    pick = pick === s.abre ? null : s.abre; todos = false; repaint(s.abre);
-    (document.querySelector('.chips button') || [...document.querySelectorAll('.abre')].find(x => x.dataset.abre === s.abre))?.focus(); return;
+    pick = pick === s.abre ? null : s.abre; repaint(s.abre);
+    (document.querySelector('#rev .rubros button, #list .rubros button') || [...document.querySelectorAll('.abre')].find(x => x.dataset.abre === s.abre))?.focus(); return;
   }
-  if (s.todos !== undefined) { todos = true; repaint(s.todos); document.querySelectorAll('.chips button')[7]?.focus(); return; }
+  if (s.tab) {
+    // tocar de nuevo la pestaña en la que se está vuelve a su comienzo
+    if (s.tab === 'anotar' && tab === 'anotar' && paso === 2) { goStep(1); return; }
+    showTab(s.tab); scrollTo(0,0);
+    if (s.tab === 'anotar' && !$('#nuevo').hidden && paso === 1) nuevo.importe.focus({preventScroll:true});
+    return;
+  }
+  if (s.mes) { month = month === s.mes ? null : s.mes; const at = [...document.querySelectorAll('.col')].indexOf(b); chart(); document.querySelectorAll('.col')[at]?.focus({preventScroll:true}); return; } // tocarlo de nuevo vuelve al total
+  if (b.id === 'r-todo') { const was = month; month = null; chart(); $('[data-mes="' + was + '"]')?.focus({preventScroll:true}); return; }
+  if (s.lista !== undefined) { lista = !lista; renderEntry(); $('[data-lista]').focus({preventScroll:true}); return; }
+  if (b.id === 'volver') { goStep(1); return; }
+  if (s.dia) { nuevo.fecha.value = Calendario.offset(today(),+s.dia); renderSave(); return; }
+  if (s.nuevo) {
+    lista = false;
+    if (s.nuevo === 'hijosalq') { renderEntry(); openShares(); return; }
+    // tocar el rubro elegido lo desmarca
+    mensual = null;
+    elegido = s.nuevo === elegido ? null : s.nuevo; renderEntry();
+    // si no estaba entre los rápidos, al desmarcarlo ya no se muestra
+    $('#rubro [data-nuevo="' + s.nuevo + '"]')?.focus({preventScroll:true});
+    return;
+  }
   if (s.pon !== undefined) { await choose(s.para,s.pon,s.mensual); return; }
   if (s.si !== undefined) { answer(s.si,s.c); return; }
   if (s.part) { review.selected.has(s.part) ? review.selected.delete(s.part) : review.selected.add(s.part); renderReview(); return; }
@@ -436,8 +578,8 @@ document.addEventListener('click',async event => {
   if (review) return;
   if (b.id === 'up') $('#file').click();
   if (b.id === 'later') {startReview(book().rows.filter(r => r.status === 'pending')); return;}
-  if (b.id === 'undo' && await commit(null,true)) {fixes.clear(); pendingBill=null; preview(); hint('Deshecho');}
-  if (s.delete && await commit(data => Cuaderno.remove(data,s.delete))) {preview(); hint('Borrado',true);}
+  if (b.id === 'undo' && await commit(null,true)) hint('Deshecho');
+  if (s.delete && await commit(data => Cuaderno.remove(data,s.delete))) hint('Borrado',true);
   if (s.v) view = s.v;
   if (s.v || b.id === 'ant' || b.id === 'sig' || s.group) pick = null;
   if (b.id === 'ant' || b.id === 'sig') {
@@ -446,15 +588,15 @@ document.addEventListener('click',async event => {
   }
   if (s.group) expanded = expanded === s.group ? null : s.group;
   if (s.end) await commit(data => Cuaderno.stop(data,s.end,anchor.slice(0,7)));
-  if (s.bill && (book().bills.find(b => b.id === s.bill)?.category || s.bill) === 'hijosalq') { openShares(book().bills.find(b => b.id === s.bill)); return; }
   if (s.bill) {
     // un probable todavía no tiene cuenta; en los dos casos el importe lo escribe ella
-    const bill = book().bills.find(b => b.id === s.bill);
-    const name = bill ? billName(bill) : C[s.bill][0];
-    pendingBill = bill ? {id:bill.id,period:anchor.slice(0,7),name:key(name)} : null; fixes.clear();
-    const date = anchor.slice(0,7) === today().slice(0,7) ? '' : ' ' + Calendario.monthStart(anchor);
-    $('#txt').value = name + ' ' + date;
-    preview(); $('#txt').focus(); $('#txt').setSelectionRange(name.length+1,name.length+1);
+    const bill = book().bills.find(b => b.id === s.bill), c = bill?.category || s.bill, period = anchor.slice(0,7);
+    showTab('anotar'); scrollTo(0,0); resetEntry();
+    if (c === 'hijosalq') { openShares(bill,period); return; }
+    showShares(false);
+    elegido = c; mensual = {id:bill?.id, period, label:bill?.label || '', name:bill ? billName(bill) : C[c][0]};
+    if (period !== today().slice(0,7)) nuevo.fecha.value = period + '-01';
+    renderEntry(); nuevo.importe.focus({preventScroll:true}); return;
   }
   draw();
 });
@@ -463,14 +605,14 @@ addEventListener('dragover',e => {e.preventDefault(); document.body.classList.ad
 addEventListener('dragleave',e => {if (!e.relatedTarget) document.body.classList.remove('over');});
 addEventListener('drop',e => {e.preventDefault();document.body.classList.remove('over');if(e.dataTransfer.files[0])load(e.dataTransfer.files[0]);});
 async function init() {
-  $('#switch').href = demo ? '?' : '?ejemplo';
-  $('#switch').textContent = demo ? 'Cuaderno de ejemplo · Volver a mi cuaderno' : 'Abrir cuaderno de ejemplo';
-  $('#txt').disabled = $('#up').disabled = true;
+  resetEntry(); showTab();
+  $('#up').disabled = true;
   try {
     db = await Cuaderno.openStore();
     state = await Cuaderno.transact(db,notebook,undefined,existing => existing || seed());
-    draw(); $('#txt').disabled = $('#up').disabled = false;
+    draw(); $('#up').disabled = false;
   } catch (e) {hint('No se pudo abrir el cuaderno en este navegador. ' + e.message);}
 }
 init();
-
+// el ancho visible, sin la barra de desplazamiento, para las esquinas del encabezado
+new ResizeObserver(() => document.documentElement.style.setProperty('--ancho',document.documentElement.clientWidth + 'px')).observe(document.documentElement);

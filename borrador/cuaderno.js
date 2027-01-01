@@ -1,5 +1,7 @@
 const Cuaderno = (() => {
-  const uid = () => crypto.randomUUID();
+  // randomUUID no existe al abrir la app por IP (http): ahí se arma con getRandomValues
+  const uid = () => crypto.randomUUID ? crypto.randomUUID() :
+    Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
   const cents = pesos => Math.round((pesos + Number.EPSILON) * 100);
   const month = date => date.slice(0, 7);
   // gastos que vuelven todos los meses aunque no se diga "mensual"
@@ -177,6 +179,6 @@ const Cuaderno = (() => {
       tx.onabort = () => reject(failure || tx.error || Error('No se pudo guardar.'));
     });
   }
-  return {probables, stop, sameBill, bankRule, empty, cents, entry, due, remove, prepare, candidates, guess, record, openStore, transact};
+  return {FIJOS, probables, stop, sameBill, bankRule, empty, cents, entry, due, remove, prepare, candidates, guess, record, openStore, transact};
 })();
 
