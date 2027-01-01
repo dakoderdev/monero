@@ -16,74 +16,85 @@ const DOT = {
 };
 DOT['↑'] = '00100 01110 10101 00100 00100 00100 00100';
 DOT['↓'] = DOT['↑'].split(' ').reverse().join(' ');
-// ---- puntos apagados del número: tocar estos valores ----
-const UNLIT_TOP = 0.1; // radio en la fila de arriba
-const UNLIT_BOTTOM = 0.44; // radio en la fila de abajo (.48 es el máximo)
-const UNLIT_FIRST_ROW = -3; // donde empieza a crecer (la fila 0 es la primera del número)
-const UNLIT_LAST_ROW = 9; // donde llega al tamaño de abajo (la fila 6 es la última)
-const UNLIT_CURVE = 1; // 1 = parejo; 2 = crece más al final; .5 = crece más al principio
+const UNLIT_TOP = 0.1;
+const UNLIT_BOTTOM = 0.44;
+const UNLIT_FIRST_ROW = -3;
+const UNLIT_LAST_ROW = 9;
+const UNLIT_CURVE = 1;
 function unlitRadius(row) {
   const t = Math.min(1, Math.max(0, (row - UNLIT_FIRST_ROW) / (UNLIT_LAST_ROW - UNLIT_FIRST_ROW)));
   return (UNLIT_TOP + (UNLIT_BOTTOM - UNLIT_TOP) * t ** UNLIT_CURVE).toFixed(3);
 }
-// ---- luz del encabezado: manchas sueltas, puestas alrededor del texto ----
-// [columna (fracción del ancho), fila, radio, fuerza]
 const MANCHAS = [
   [0.07, 20, 12, 1],
   [1.04, 5, 9, 0.9],
   [0.66, 19, 5, 0.75],
   [0.22, -2, 3, 0.45],
   [0.2, 19, 6, 1, true],
-];
-// las manchas con true se unen con su vecina más cercana
-const PUENTE_MAX = 30; // largo máximo, en columnas
-const PUENTE_FUERZA = 0.65; // respecto de la más débil de las dos
-function puente(i, row, [x1, y1, r1, f1], ancho) {
-  // las filas se estiran igual que las manchas, que son ovaladas
-  const ax = x1 * ancho,
-    ay = y1 / 0.7;
+].map(([columnaComoFraccionDelAncho, fila, radio, fuerza, unidaASuVecinaMasCercana = false]) => ({
+  columnaComoFraccionDelAncho,
+  fila,
+  radio,
+  fuerza,
+  unidaASuVecinaMasCercana,
+}));
+const ALTO_DE_LAS_MANCHAS_OVALADAS = 0.7;
+const PUENTE_LARGO_MAXIMO_EN_COLUMNAS = 30;
+const PUENTE_FUERZA_SOBRE_LA_MANCHA_MAS_DEBIL = 0.65;
+function puente(i, row, mancha, ancho) {
+  const ax = mancha.columnaComoFraccionDelAncho * ancho,
+    ay = mancha.fila / ALTO_DE_LAS_MANCHAS_OVALADAS;
   let cerca,
-    largo = PUENTE_MAX;
-  for (const m of MANCHAS) {
-    const d = Math.hypot(m[0] * ancho - ax, m[1] / 0.7 - ay);
-    if (d > 0 && d < largo) [cerca, largo] = [m, d];
+    largo = PUENTE_LARGO_MAXIMO_EN_COLUMNAS;
+  for (const otra of MANCHAS) {
+    const d = Math.hypot(
+      otra.columnaComoFraccionDelAncho * ancho - ax,
+      otra.fila / ALTO_DE_LAS_MANCHAS_OVALADAS - ay,
+    );
+    if (d > 0 && d < largo) [cerca, largo] = [otra, d];
   }
   if (!cerca) return 0;
-  const [x2, y2, r2, f2] = cerca,
-    bx = x2 * ancho - ax,
-    by = y2 / 0.7 - ay,
-    t = Math.min(1, Math.max(0, ((i - ax) * bx + (row / 0.7 - ay) * by) / (largo * largo))),
-    d = Math.hypot(i - ax - t * bx, row / 0.7 - ay - t * by);
-  return PUENTE_FUERZA * Math.min(f1, f2) * Math.exp(-((d / (Math.min(r1, r2) * 0.6)) ** 2));
+  const bx = cerca.columnaComoFraccionDelAncho * ancho - ax,
+    by = cerca.fila / ALTO_DE_LAS_MANCHAS_OVALADAS - ay,
+    t = Math.min(
+      1,
+      Math.max(
+        0,
+        ((i - ax) * bx + (row / ALTO_DE_LAS_MANCHAS_OVALADAS - ay) * by) / (largo * largo),
+      ),
+    ),
+    d = Math.hypot(i - ax - t * bx, row / ALTO_DE_LAS_MANCHAS_OVALADAS - ay - t * by);
+  return (
+    PUENTE_FUERZA_SOBRE_LA_MANCHA_MAS_DEBIL *
+    Math.min(mancha.fuerza, cerca.fuerza) *
+    Math.exp(-((d / (Math.min(mancha.radio, cerca.radio) * 0.6)) ** 2))
+  );
 }
-// cada punto encendido tiene su propio resplandor: centro firme y borde que se apaga de a poco
-const NUCLEO = 0.3; // parte del radio que queda nítida; más chico = más borroso
-const ALCANCE = 2.1; // cuánto más grande que el punto llega el resplandor
-// los puntos encendidos respiran, cada uno a su ritmo, así no se repite la misma tanda
-const RITMO = 4; // segundos de un extremo al otro, en promedio
-const MINIMO = 0; // cuánto queda en el punto más tenue (0 = se apaga, 1 = no respira)
-// 0 = apagado del todo, 1 = lo más encendido
+const NUCLEO_NITIDO = 0.3;
+const ALCANCE_DEL_RESPLANDOR = 2.1;
+const SEGUNDOS_POR_RESPIRO = 4;
+const LUZ_MINIMA_AL_RESPIRAR = 0;
 function luzEn(i, row, ancho) {
-  // de fondo, un brillo apenas mayor hacia abajo
   let l = 0.2 * Math.min(1, Math.max(0, (row + 3) / 20));
-  for (const m of MANCHAS) {
-    const [x, y, r, f] = m;
-    const union = m[4] ? puente(i, row, m, ancho) : 0;
+  for (const mancha of MANCHAS) {
+    const { columnaComoFraccionDelAncho, fila, radio, fuerza } = mancha;
+    const union = mancha.unidaASuVecinaMasCercana ? puente(i, row, mancha, ancho) : 0;
     l = Math.max(
       l,
-      f * Math.exp(-(((i - x * ancho) / r) ** 2) - ((row - y) / (r * 0.7)) ** 2),
+      fuerza *
+        Math.exp(
+          -(((i - columnaComoFraccionDelAncho * ancho) / radio) ** 2) -
+            ((row - fila) / (radio * ALTO_DE_LAS_MANCHAS_OVALADAS)) ** 2,
+        ),
       union,
     );
   }
   return l;
 }
-// grano parejo entre dibujos: el mismo punto siempre brilla igual
 const grano = (i, row) => {
   const n = Math.sin(i * 12.9898 + row * 78.233) * 43758.5453;
   return n - Math.floor(n);
 };
-// el fondo del total del cuaderno va en un canvas detrás del número: lo quieto se pinta una vez
-// y en cada cuadro solo se estampan los puntos que respiran
 function encender(caja) {
   const lienzo = document.createElement('canvas'),
     quieto = document.createElement('canvas'),
@@ -96,7 +107,7 @@ function encender(caja) {
     brillo = p.createRadialGradient(32, 32, 0, 32, 32, 32);
   for (const [o, a] of [
     [0, 1],
-    [NUCLEO, 0.95],
+    [NUCLEO_NITIDO, 0.95],
     [0.58, 0.4],
     [0.78, 0.12],
     [1, 0],
@@ -116,9 +127,13 @@ function encender(caja) {
     for (const v of vivos) {
       let alfa = v.base;
       if (!calma.matches) {
-        const u = (ms / 1000 + RITMO * v.f * 2) / (RITMO * v.k),
+        const u = (ms / 1000 + SEGUNDOS_POR_RESPIRO * v.f * 2) / (SEGUNDOS_POR_RESPIRO * v.k),
           ida = u % 2 < 1 ? u % 1 : 1 - (u % 1);
-        alfa = v.base * 1.38 * (MINIMO + (1 - MINIMO) * (0.5 - 0.5 * Math.cos(Math.PI * ida)));
+        alfa =
+          v.base *
+          1.38 *
+          (LUZ_MINIMA_AL_RESPIRAR +
+            (1 - LUZ_MINIMA_AL_RESPIRAR) * (0.5 - 0.5 * Math.cos(Math.PI * ida)));
       }
       pincel.globalAlpha = Math.min(1, alfa);
       pincel.drawImage(sello, v.x - v.r, v.y - v.r, v.r * 2, v.r * 2);
@@ -126,7 +141,7 @@ function encender(caja) {
   }
   function girar(ms) {
     cuadro = requestAnimationFrame(girar);
-    if (ms - antes < 50) return; // 20 cuadros por segundo alcanzan para un fundido lento
+    if (ms - antes < 50) return;
     antes = ms;
     pintar(ms);
   }
@@ -136,7 +151,6 @@ function encender(caja) {
     if (!debe && cuadro) cuadro = cancelAnimationFrame(cuadro) || 0;
     if (!debe) pintar(antes);
   }
-  // ubica los puntos según dónde quedó el número
   function armar() {
     const svg = caja.querySelector('svg');
     if (!svg || !caja.clientWidth) return;
@@ -146,7 +160,6 @@ function encender(caja) {
       paso = Math.min(numero.width / vista, numero.height / 7),
       x0 = numero.left - marco.left + (numero.width - vista * paso) / 2,
       y0 = numero.top - marco.top + (numero.height - 7 * paso) / 2,
-      // solo hasta donde llega el negro
       alto = Math.min(
         marco.height,
         caja.closest('.cabeza').getBoundingClientRect().bottom - marco.top,
@@ -167,7 +180,7 @@ function encender(caja) {
           cy = (y0 + (y + 0.5) * paso) * dpr;
         let r = (0.13 + 0.33 * l) * paso * dpr;
         if (l > 0.15) {
-          r *= ALCANCE;
+          r *= ALCANCE_DEL_RESPLANDOR;
           vivos.push({ x, y: cy, r, base, k: 0.6 + 0.8 * grano(y, i), f: grano(i + 31, y + 17) });
         } else {
           q.globalAlpha = base;
@@ -188,8 +201,6 @@ function encender(caja) {
   lienzo.armar = armar;
   return lienzo;
 }
-// neg = null: cero, sin flecha
-// cambia solo el número: el fondo sigue andando
 function ponerTotal(caja, html) {
   let lienzo = caja.querySelector('canvas');
   if (!lienzo) {
@@ -200,8 +211,6 @@ function ponerTotal(caja, html) {
   caja.insertAdjacentHTML('beforeend', html);
   lienzo.armar();
 }
-// columnas: ancho fijo para que el punto no cambie de tamaño (si el número es más largo, se achica);
-// con ancho fijo no dibuja la grilla, que la pone el canvas
 function dots(t, neg, columnas = 0) {
   let x = 0,
     c = '';
@@ -218,8 +227,7 @@ function dots(t, neg, columnas = 0) {
   }
   const ancho = x - 1,
     vista = Math.max(ancho, columnas),
-    izq = Math.floor((ancho - vista) / 2); // el número queda en el medio, sin salirse de la grilla
-  // la grilla en puntos chicos, hasta el borde de la columna; los prendidos caen encima
+    izq = Math.floor((ancho - vista) / 2);
   let g = '';
   if (!columnas)
     for (let y = -6; y < 13; y++)
@@ -227,7 +235,6 @@ function dots(t, neg, columnas = 0) {
         g += `<circle class="apagado" cx="${i + 0.5}" cy="${y + 0.5}" r="${unlitRadius(y)}"/>`;
   return `<svg viewBox="0 0 ${vista} 7" preserveAspectRatio="xMidYMid" role="img" aria-label="${neg ? 'Faltan' : 'Quedó'} ${t}">${g}<g transform="translate(${-izq})">${c}</g></svg>`;
 }
-// como braille: columnas de 3 puntos que crecen hacia la derecha, uno cada 10 mil
 function braille(v) {
   const n = Math.max(1, Math.round(v / 1e4)),
     w = Math.ceil(n / 3) * 5;

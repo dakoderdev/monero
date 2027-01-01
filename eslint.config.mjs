@@ -1,59 +1,75 @@
 import js from '@eslint/js';
 import globals from 'globals';
+import { moneroPlugin } from './scripts/no-comments.mjs';
 
-// Lo que cada script deja a la vista de los demás (el orden está en borrador/index.html)
-const compartido = Object.fromEntries(
-  [
-    'Calendario', // calendario.js
-    'Leer', // leer.js
-    'table',
-    'xlsx',
-    'pdf',
-    'money',
-    'movements',
-    'tarjeta',
-    'movimientosTarjeta', // extracto.js
+const globalsSharedBetweenScriptsBySourceFile = {
+  'calendario.js': ['Calendario'],
+  'leer.js': ['Leer'],
+  'extracto.js': ['table', 'xlsx', 'pdf', 'money', 'movements', 'tarjeta', 'movimientosTarjeta'],
+  'importe.js': [
     'DOT',
     'ponerTotal',
     'dots',
     'braille',
     'luzEn',
     'grano',
-    'NUCLEO',
-    'ALCANCE',
-    'RITMO',
-    'MINIMO', // importe.js
-    'barras', // trama.js
-    'portada', // portada.js
-    'Cuaderno', // cuaderno.js
-    'pdfjsLib', // vendor/pdfjs, cargado a pedido
-  ].map((name) => [name, 'readonly']),
+    'NUCLEO_NITIDO',
+    'ALCANCE_DEL_RESPLANDOR',
+    'SEGUNDOS_POR_RESPIRO',
+    'LUZ_MINIMA_AL_RESPIRAR',
+  ],
+  'trama.js': ['barras'],
+  'portada.js': ['portada'],
+  'cuaderno.js': ['Cuaderno'],
+  'vendor/pdfjs': ['pdfjsLib'],
+};
+
+const globalsSharedBetweenScripts = Object.fromEntries(
+  Object.values(globalsSharedBetweenScriptsBySourceFile)
+    .flat()
+    .map((name) => [name, 'readonly']),
 );
+
+const testFiles = ['borrador/**/*.prueba.cjs'];
 
 export default [
   { ignores: ['node_modules/', 'borrador/vendor/'] },
   js.configs.recommended,
   {
-    // Los scripts de la app: se cargan con <script> en borrador/index.html
     files: ['borrador/**/*.js'],
     languageOptions: {
       sourceType: 'script',
-      globals: { ...globals.browser, ...compartido, module: 'readonly', require: 'readonly' },
+      globals: {
+        ...globals.browser,
+        ...globalsSharedBetweenScripts,
+        module: 'readonly',
+        require: 'readonly',
+      },
     },
     rules: {
-      // Lo de arriba de todo se comparte entre scripts: solo se revisa lo local
       'no-unused-vars': ['error', { vars: 'local' }],
       'no-redeclare': ['error', { builtinGlobals: false }],
     },
   },
   {
-    // Pruebas y herramientas que corren con Node
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node } },
+  },
+  {
     files: ['**/*.cjs'],
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },
   },
   {
-    // La tabla de frases deja huecos a propósito: [rubro, importe, , marca]
     files: ['borrador/leer.prueba.cjs'],
     rules: { 'no-sparse-arrays': 'off' },
+  },
+  {
+    files: ['**/*.js', '**/*.cjs', '**/*.mjs'],
+    plugins: { monero: moneroPlugin },
+    rules: { 'monero/no-comments': 'error' },
+  },
+  {
+    files: testFiles,
+    rules: { 'monero/no-comments': ['error', { isTestFile: true }] },
   },
 ];
