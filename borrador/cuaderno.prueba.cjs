@@ -358,7 +358,7 @@ test('skipping the questions gives a short, general notebook', () => {
 test('the answers decide categories, monthly bills with amounts and quick buttons', () => {
   const book = Cuaderno.empty();
   Cuaderno.start(book, 'general', {
-    ingresos: ['pacientes', 'cuenta'],
+    ingresos: ['consultas', 'cuenta'],
     casa: 'alquilo',
     mensuales: ['luz', 'prep'],
     montos: { alq: 50000000, luz: 4590000, sup: 100, gas: -5 },
@@ -366,7 +366,6 @@ test('the answers decide categories, monthly bills with amounts and quick button
   });
   const mine = Cuaderno.setup(structuredClone(book));
   assert.deepEqual(Array.from(mine.categories.filter((c) => !Cuaderno.SIEMPRE.includes(c))), [
-    'os',
     'part',
     'luz',
     'alq',
@@ -375,7 +374,7 @@ test('the answers decide categories, monthly bills with amounts and quick button
     'prep',
     'masc',
   ]);
-  assert.deepEqual(Array.from(mine.rapidos), ['part', 'os', 'sup']);
+  assert.deepEqual(Array.from(mine.rapidos), ['part', 'indep', 'sup']);
   assert.deepEqual(Array.from(mine.fijos), ['luz', 'prep', 'alq']);
   assert.deepEqual({ ...mine.montos }, { alq: 50000000, luz: 4590000 });
   const expected = Cuaderno.probables(book, '2026-12', '2026-12');
@@ -415,7 +414,7 @@ test('a bank statement never suggests a category the notebook does not use', () 
     therapist = Cuaderno.empty();
   Cuaderno.start(general, 'general');
   Cuaderno.start(therapist, 'general', {
-    ingresos: ['pacientes'],
+    ingresos: ['consultas'],
     mensuales: ['prep'],
     diario: ['sup'],
   });
@@ -429,7 +428,7 @@ test('a bank statement never suggests a category the notebook does not use', () 
   );
   assert.deepEqual(
     rows.map((r) => Cuaderno.guess(therapist, r)),
-    ['os', 'pending', 'sup', 'pending', 'prep'],
+    ['pending', 'pending', 'sup', 'pending', 'prep'],
   );
 });
 
@@ -447,4 +446,19 @@ test("an additional card is only filed as the children's in Mum's setup", () => 
   assert.equal(Cuaderno.guess(mama, supermarketOnExtraCard), 'hijo');
   assert.equal(Cuaderno.guess(general, supermarketOnExtraCard), 'sup');
   assert.equal(Cuaderno.guess(generalWithChildren, supermarketOnExtraCard), 'sup');
+});
+
+test("charging per consultation uses general words, not Mum's patients and obra social", () => {
+  const consultations = Cuaderno.INGRESOS.find(([id]) => id === 'consultas');
+  assert.deepEqual(Array.from(consultations[2]), ['part']);
+  const book = Cuaderno.empty();
+  Cuaderno.start(book, 'general', { ingresos: ['consultas'], diario: ['sup'] });
+  const general = Cuaderno.setup(book);
+  const shownWords = [
+    ...Cuaderno.INGRESOS.map(([, label]) => label),
+    ...general.categories.map((c) => general.names[c] || Leer.C[c][0]),
+    ...Object.values(general.groups),
+  ].join(' ');
+  assert.doesNotMatch(shownWords, /paciente|obra social|consultorio|particular/i);
+  assert.ok(!general.categories.includes('os'));
 });

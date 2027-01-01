@@ -52,7 +52,7 @@ const Cuaderno = (() => {
   const INGRESOS = [
     ['sueldo', 'Un sueldo', ['facu']],
     ['cuenta', 'Trabajo por mi cuenta', ['indep']],
-    ['pacientes', 'Atiendo pacientes', ['part', 'os']],
+    ['consultas', 'Cobro por consulta o sesión', ['part']],
     ['alquileres', 'Alquileres que cobro', ['alqin']],
     ['jubilacion', 'Jubilación o pensión', ['jub']],
     ['ayuda', 'Familia, beca o ayuda', ['ayuda']],
@@ -101,11 +101,12 @@ const Cuaderno = (() => {
   };
   const NOMBRES = {
     facu: 'Sueldo',
-    part: 'Pacientes particulares',
+    part: 'Consultas o sesiones',
     club: 'Club o gimnasio',
     hijo: 'Hijos',
   };
   const GRUPOS = {
+    Consultorio: 'Consultas',
     'Otros trabajos': 'Ingresos',
     'Hijos y regalos': 'Familia y regalos',
     'Club y comunidad': 'Club y donaciones',

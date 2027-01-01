@@ -16,6 +16,9 @@ const dateText = (date) => fmt(date, { day: 'numeric', month: 'short', year: 'nu
 const custom = (c) => c === 'otro' || c === 'otroin';
 const catName = (c) => (state && Cuaderno.setup(book()).names[c]) || C[c][0];
 const groupName = (g) => (state && Cuaderno.setup(book()).groups[g]) || g;
+const isMumsSetup = () => !!state && Cuaderno.setup(book()) === Cuaderno.MAMA;
+const MUMS_PRACTICE = ['part', 'os'];
+const practiceCategories = () => (isMumsSetup() ? MUMS_PRACTICE : []);
 const inUse = (c) => !state || Cuaderno.setup(book()).categories.includes(c);
 const categoryName = (e) => (custom(e.category) && e.label ? e.label : catName(e.category));
 const billName = (b) => b.name || categoryName(b);
@@ -143,7 +146,7 @@ function groups(entries) {
     .sort((a, b) => sum(b[1]) - sum(a[1]))
     .map(([k, list]) => {
       const income = list[0].kind === 'income',
-        practice = ['part', 'os'].includes(list[0].category);
+        practice = practiceCategories().includes(list[0].category);
       return (
         '<button class="r" data-group="' +
         esc(k) +
@@ -352,7 +355,7 @@ function renderEntry() {
       ) +
       '</div>'
     : '<div class="rapidos">' +
-      quick.map((x) => button(x, x === 'part' ? 'Paciente' : undefined)).join('') +
+      quick.map((x) => button(x, x === 'part' && isMumsSetup() ? 'Paciente' : undefined)).join('') +
       toggle +
       '</div>';
   $('#que-es').textContent = c ? mensual?.name || catName(c) : '';
@@ -618,7 +621,7 @@ function chart() {
           (month ? 'este mes' : 'estos meses') +
           '.</p>');
   $('#r-consultorio').innerHTML =
-    part + os ? '<h2>De dónde vino lo del consultorio</h2>' + strip(part, os) : '';
+    isMumsSetup() && part + os ? '<h2>De dónde vino lo del consultorio</h2>' + strip(part, os) : '';
 }
 function showTab(name = tab) {
   tab = name;
@@ -650,7 +653,7 @@ function draw() {
   const all = book().entries.filter((e) => period(e.date) === p);
   const income = all.filter((e) => e.kind === 'income'),
     expenses = all.filter((e) => e.kind === 'expense');
-  const practice = income.filter((e) => ['part', 'os'].includes(e.category));
+  const practice = income.filter((e) => practiceCategories().includes(e.category));
   const net = sum(income) - sum(expenses);
   chart();
   ponerTotal($('#total'), dots(moneyText(Math.abs(net)), net ? net < 0 : null, 58));
@@ -750,7 +753,11 @@ const PHRASE = {
 };
 const phrase = (c) =>
   Cuaderno.setup(book()).names[c]
-    ? { facu: 'es el sueldo', club: 'es el club o el gimnasio' }[c] || PHRASE[c]
+    ? {
+        facu: 'es el sueldo',
+        part: 'es de una consulta o sesión',
+        club: 'es el club o el gimnasio',
+      }[c] || PHRASE[c]
     : PHRASE[c];
 function short(n) {
   const id = n.match(/\d{11}/);
