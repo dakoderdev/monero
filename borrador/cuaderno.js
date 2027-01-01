@@ -167,7 +167,115 @@ const Cuaderno = (() => {
     };
   }
   const setup = (book) => (book.setup === 'general' ? general(book) : MAMA);
-  const fijos = (book) => setup(book).fijos;
+  const GROUPS = [
+    ['Consultorio', ['part', 'os']],
+    ['Otros trabajos', ['facu', 'indep', 'jub', 'alqin', 'ayuda', 'horas', 'otroin']],
+    ['Casa', ['alq', 'exp', 'luz', 'agua', 'gas', 'net', 'inmo', 'seg', 'mueb']],
+    ['Comida', ['sup', 'verd', 'deliv', 'shab']],
+    ['Transporte', ['trans']],
+    ['Hijos y regalos', ['hijo', 'hijosalq', 'masc', 'reg']],
+    ['Personal', ['salud', 'prep', 'ropa', 'educ', 'sus']],
+    ['Salidas y viajes', ['sal', 'vac']],
+    ['Club y comunidad', ['club', 'cisi', 'don']],
+    ['Ahorro y deudas', ['ahorro', 'cuotas']],
+    ['Otros', ['imp', 'efvo', 'otro']],
+  ];
+  const INCOME_GROUPS = ['Consultorio', 'Otros trabajos'];
+  const NOT_EDITABLE = ['efvo', 'imp'];
+  const LONGEST_NAME = 40;
+  const own = (book) => ({
+    added: {},
+    names: {},
+    hidden: [],
+    ...book.ownCategories,
+  });
+  function category(book, c) {
+    if (Object.hasOwn(Leer.C, c)) return Leer.C[c];
+    const added = own(book).added[c];
+    return added && [added.name, '', added.income ? 1 : 0];
+  }
+  const categoryIds = (book) => [...Object.keys(Leer.C), ...Object.keys(own(book).added)];
+  const hidden = (book, c) => own(book).hidden.includes(c);
+  function categoryName(book, c) {
+    const { names, added } = own(book);
+    return names[c] || added[c]?.name || setup(book).names[c] || Leer.C[c]?.[0] || '';
+  }
+  const renamed = (book, c) => !!own(book).names[c] || Object.hasOwn(own(book).added, c);
+  const editableCategories = (book) =>
+    [...setup(book).categories, ...Object.keys(own(book).added)].filter(
+      (c) => !NOT_EDITABLE.includes(c),
+    );
+  const visibleCategories = (book) =>
+    [...setup(book).categories, ...Object.keys(own(book).added)].filter((c) => !hidden(book, c));
+  function groupMembers(book, group) {
+    const builtIn = GROUPS.find((g) => g[0] === group)?.[1] || [];
+    const added = Object.entries(own(book).added)
+      .filter(([, x]) => x.group === group)
+      .map(([c]) => c);
+    return [...builtIn, ...added];
+  }
+  function cleanName(name) {
+    const clean = String(name || '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean) throw Error('Escribí un nombre.');
+    if (clean.length > LONGEST_NAME) throw Error('Ese nombre es muy largo.');
+    return clean;
+  }
+  function sameNameAs(book, name, income, except) {
+    return editableCategories(book).find(
+      (c) =>
+        c !== except &&
+        !!category(book, c)[2] === income &&
+        Leer.key(categoryName(book, c)) === Leer.key(name),
+    );
+  }
+  function saveOwn(book, change) {
+    const mine = own(book);
+    change(mine);
+    book.ownCategories = mine;
+  }
+  function addCategory(book, group, name) {
+    if (!GROUPS.some((g) => g[0] === group)) throw Error('No existe ese grupo.');
+    const clean = cleanName(name);
+    const income = INCOME_GROUPS.includes(group);
+    const existing = sameNameAs(book, clean, income);
+    if (existing && !hidden(book, existing)) throw Error('Ya tenés un rubro con ese nombre.');
+    if (existing) {
+      hideCategory(book, existing, false);
+      return existing;
+    }
+    const id = 'propio-' + uidTambienSinHttps().slice(0, 12);
+    saveOwn(book, (mine) => {
+      mine.added = { ...mine.added, [id]: { name: clean, group, income } };
+    });
+    return id;
+  }
+  function renameCategory(book, c, name) {
+    if (!editableCategories(book).includes(c)) throw Error('No existe ese rubro.');
+    const backToOriginal = !String(name || '').trim() && Object.hasOwn(Leer.C, c);
+    const clean = backToOriginal ? '' : cleanName(name);
+    if (clean && sameNameAs(book, clean, !!category(book, c)[2], c))
+      throw Error('Ya tenés un rubro con ese nombre.');
+    saveOwn(book, (mine) => {
+      if (Object.hasOwn(mine.added, c)) {
+        mine.added = { ...mine.added, [c]: { ...mine.added[c], name: clean } };
+        return;
+      }
+      const names = { ...mine.names };
+      delete names[c];
+      const original = setup(book).names[c] || Leer.C[c][0];
+      if (clean && clean !== original) names[c] = clean;
+      mine.names = names;
+    });
+  }
+  function hideCategory(book, c, hide = true) {
+    if (!editableCategories(book).includes(c)) throw Error('No existe ese rubro.');
+    saveOwn(book, (mine) => {
+      mine.hidden = mine.hidden.filter((x) => x !== c).concat(hide ? [c] : []);
+    });
+  }
+  const fijos = (book) => setup(book).fijos.filter((c) => !hidden(book, c));
   const fresh = (book) =>
     !book.setup &&
     !book.entries.length &&
@@ -277,7 +385,7 @@ const Cuaderno = (() => {
         label: '',
         name: '',
         category: id,
-        kind: Leer.C[id][2] ? 'income' : 'expense',
+        kind: category(book, id)[2] ? 'income' : 'expense',
         start: period,
         end: period,
       });
@@ -379,13 +487,13 @@ const Cuaderno = (() => {
     (row.signedAmount > 0);
   function guess(book, row) {
     const c = guessAny(book, row);
-    return c && c !== 'pending' && !setup(book).categories.includes(c) ? 'pending' : c;
+    return c && c !== 'pending' && !visibleCategories(book).includes(c) ? 'pending' : c;
   }
   function guessAny(book, row) {
     const income = row.signedAmount > 0,
       text = Leer.key(row.description);
     const rule = book.rules[bankRule(row)] ?? book.rules[bankRule(row).split('|')[0]];
-    if (rule === '' || (Leer.C[rule] && !!Leer.C[rule][2] === income)) return rule;
+    if (rule === '' || (category(book, rule) && !!category(book, rule)[2] === income)) return rule;
     if (/^su pago/.test(text) || (!income && /pago tarjeta|(compra|venta) .*dolares/.test(text)))
       return '';
     if (income && /^devolucion de impuestos/.test(text)) return 'otroin';
@@ -396,9 +504,9 @@ const Cuaderno = (() => {
     if (!income && /jetsmart|aerolineas|flybondi|despegar|booking|airbnb/.test(text)) return 'vac';
     if (!income && /pull (and )?bear|grimoldi|\bzara\b/.test(text)) return 'ropa';
     if (!income && /extraccion|cajero/.test(text)) return 'efvo';
-    const category = Leer.cats(text)[0];
-    if (category === 'os' && !income) return 'prep';
-    return category && !!Leer.C[category][2] === income ? category : 'pending';
+    const recognized = Leer.cats(text)[0];
+    if (recognized === 'os' && !income) return 'prep';
+    return recognized && !!Leer.C[recognized][2] === income ? recognized : 'pending';
   }
   function record(book, row, decision) {
     delete row.entryId;
@@ -419,7 +527,8 @@ const Cuaderno = (() => {
       row.status = 'excluded';
       return;
     }
-    if (!Leer.C[c] || !!Leer.C[c][2] !== row.signedAmount > 0) throw Error('Revisá el rubro.');
+    if (!category(book, c) || !!category(book, c)[2] !== row.signedAmount > 0)
+      throw Error('Revisá el rubro.');
     const item = entry(book, {
       date: row.date,
       amount: Math.abs(row.signedAmount),
@@ -474,6 +583,19 @@ const Cuaderno = (() => {
     DIARIO,
     RESPUESTAS,
     NOMBRES,
+    GROUPS,
+    INCOME_GROUPS,
+    category,
+    categoryIds,
+    categoryName,
+    renamed,
+    hidden,
+    editableCategories,
+    visibleCategories,
+    groupMembers,
+    addCategory,
+    renameCategory,
+    hideCategory,
     plan,
     setup,
     fijos,

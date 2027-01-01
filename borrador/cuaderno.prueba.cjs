@@ -508,3 +508,101 @@ test('amounts show the thousands dot as they are typed and read back the same', 
   assert.equal(pasted.value, '45.900,50');
   assert.equal(money(pasted.value), 45900.5);
 });
+
+test('a category of your own can be added to a group and used for entries and statements', () => {
+  const book = Cuaderno.empty();
+  Cuaderno.start(book, 'general');
+  const id = Cuaderno.addCategory(book, 'Personal', '  Peluquería  ');
+  const reopened = JSON.parse(JSON.stringify(book));
+  assert.equal(Cuaderno.categoryName(reopened, id), 'Peluquería');
+  assert.ok(Cuaderno.visibleCategories(reopened).includes(id));
+  assert.ok(Cuaderno.groupMembers(reopened, 'Personal').includes(id));
+  assert.equal(!!Cuaderno.category(reopened, id)[2], false);
+  const item = Cuaderno.entry(reopened, {
+    date: '2026-07-15',
+    category: id,
+    kind: 'expense',
+    amount: 1500000,
+  });
+  assert.equal(item.category, id);
+  const tip = Cuaderno.addCategory(reopened, 'Otros trabajos', 'Propinas');
+  assert.equal(!!Cuaderno.category(reopened, tip)[2], true);
+  const row = {
+    id: 'r',
+    date: '2026-07-20',
+    description: 'PELUQUERIA LOLA',
+    signedAmount: -900000,
+  };
+  reopened.rows.push(row);
+  Cuaderno.record(reopened, row, { category: id, remember: true });
+  assert.equal(reopened.entries.at(-1).category, id);
+  assert.equal(Cuaderno.guess(reopened, { ...row, id: 'r2' }), id);
+  assert.throws(() => Cuaderno.addCategory(reopened, 'Personal', 'peluqueria'));
+  assert.throws(() => Cuaderno.addCategory(reopened, 'Inventado', 'Algo'));
+  assert.throws(() => Cuaderno.addCategory(reopened, 'Personal', '   '));
+  assert.throws(() => Cuaderno.addCategory(reopened, 'Personal', 'x'.repeat(41)));
+  assert.equal(Object.hasOwn(Leer.C, id), false);
+});
+
+test('renaming a category shows the new name for past entries too, and an empty name goes back', () => {
+  const book = Cuaderno.empty();
+  note(book, { category: 'don', kind: 'expense' });
+  Cuaderno.renameCategory(book, 'don', 'Diezmo');
+  const reopened = structuredClone(book);
+  assert.equal(Cuaderno.categoryName(reopened, reopened.entries[0].category), 'Diezmo');
+  assert.equal(Cuaderno.renamed(reopened, 'don'), true);
+  assert.throws(() => Cuaderno.renameCategory(reopened, 'sup', 'diezmo'));
+  assert.throws(() => Cuaderno.renameCategory(reopened, 'nada', 'Algo'));
+  Cuaderno.renameCategory(reopened, 'don', '');
+  assert.equal(Cuaderno.categoryName(reopened, 'don'), 'Donaciones');
+  assert.equal(Cuaderno.renamed(reopened, 'don'), false);
+  const general = Cuaderno.empty();
+  Cuaderno.start(general, 'general');
+  Cuaderno.renameCategory(general, 'facu', 'Sueldo');
+  assert.deepEqual({ ...general.ownCategories.names }, {});
+  const id = Cuaderno.addCategory(general, 'Casa', 'Jardín');
+  Cuaderno.renameCategory(general, id, 'Jardinero');
+  assert.equal(Cuaderno.categoryName(general, id), 'Jardinero');
+  assert.throws(() => Cuaderno.renameCategory(general, id, ''));
+});
+
+test('a hidden category leaves the picker, but its entries stay and count', () => {
+  const book = Cuaderno.empty();
+  Cuaderno.start(book, 'general');
+  note(book, { category: 'sup', kind: 'expense', amount: 300000 });
+  Cuaderno.hideCategory(book, 'sup');
+  Cuaderno.hideCategory(book, 'luz');
+  const reopened = structuredClone(book);
+  assert.equal(Cuaderno.visibleCategories(reopened).includes('sup'), false);
+  assert.equal(Cuaderno.categoryIds(reopened).includes('sup'), true);
+  assert.equal(Cuaderno.categoryName(reopened, 'sup'), 'Comida y súper');
+  assert.equal(reopened.entries.length, 1);
+  assert.equal(Cuaderno.fijos(reopened).includes('luz'), false);
+  assert.equal(
+    Cuaderno.guess(reopened, { description: 'CARREFOUR', signedAmount: -300000 }),
+    'pending',
+  );
+  assert.throws(() => Cuaderno.hideCategory(reopened, 'efvo'));
+  assert.equal(Cuaderno.addCategory(reopened, 'Comida', 'comida y super'), 'sup');
+  assert.equal(Cuaderno.visibleCategories(reopened).includes('sup'), true);
+  Cuaderno.hideCategory(reopened, 'luz', false);
+  assert.equal(Cuaderno.fijos(reopened).includes('luz'), true);
+});
+
+test('Mum’s notebook without categories of her own looks exactly as before', () => {
+  const book = Cuaderno.empty();
+  note(book);
+  const mama = Cuaderno.setup(book);
+  assert.deepEqual(Array.from(Cuaderno.visibleCategories(book)), Array.from(mama.categories));
+  assert.deepEqual(Array.from(Cuaderno.fijos(book)), Array.from(Cuaderno.FIJOS));
+  for (const c of Object.keys(Leer.C)) {
+    assert.equal(Cuaderno.categoryName(book, c), Leer.C[c][0]);
+    assert.equal(Cuaderno.category(book, c), Leer.C[c]);
+  }
+  assert.deepEqual(Array.from(Cuaderno.categoryIds(book)), Object.keys(Leer.C));
+  assert.equal(book.ownCategories, undefined);
+  assert.deepEqual(
+    Array.from(Cuaderno.GROUPS.flatMap((g) => g[1])).sort(),
+    Object.keys(Leer.C).sort(),
+  );
+});

@@ -1127,6 +1127,54 @@
         color: #fff;
         font-weight: 500;
       }
+      .editar-rubros,
+      #rubros-propios .agregar,
+      #rubros-propios [data-listo-rubros] {
+        min-height: 44px;
+        margin-top: 12px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      #rubros-propios h2 {
+        margin-bottom: 8px;
+      }
+      #rubros-propios .ayuda {
+        color: #4d524f;
+      }
+      .rubro-propio {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .rubro-propio input {
+        flex: 1;
+        min-width: 0;
+        height: 48px;
+        padding: 0 16px;
+        background: #cddfd7;
+        cursor: text;
+      }
+      .rubro-propio button {
+        min-width: 96px;
+        min-height: 48px;
+        padding: 0 12px;
+        border-radius: 999px;
+        background: #cddfd7;
+      }
+      .rubro-propio.oculto input {
+        background: transparent;
+        color: #4d524f;
+        text-decoration: line-through;
+      }
+      .rubro-propio [type='submit'] {
+        background: #0d0f0e;
+        color: #fff;
+        font-weight: 500;
+      }
+      #rubros-propios [data-listo-rubros] {
+        display: block;
+        margin-top: 24px;
+      }
       #grafico h2 {
         margin: 40px 0 12px;
         font-size: 20px;
@@ -1588,6 +1636,7 @@
           <button type="submit"></button>
         </form>
         <form id="reparto" hidden></form>
+        <form id="rubros-propios" autocomplete="off" novalidate hidden></form>
         <button id="up">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 16V4m-5 5 5-5 5 5M5 20h14" /></svg
