@@ -430,3 +430,19 @@ test('a bank statement never suggests a category the notebook does not use', () 
     ['os', 'pending', 'sup', 'pending', 'prep'],
   );
 });
+
+test("an additional card is only filed as the children's in Mum's setup", () => {
+  const supermarketOnExtraCard = {
+    description: 'CARREFOUR',
+    signedAmount: -300000,
+    extra: true,
+  };
+  const mama = Cuaderno.empty(),
+    general = Cuaderno.empty(),
+    generalWithChildren = Cuaderno.empty();
+  Cuaderno.start(general, 'general');
+  Cuaderno.start(generalWithChildren, 'general', { diario: ['sup', 'hijo'] });
+  assert.equal(Cuaderno.guess(mama, supermarketOnExtraCard), 'hijo');
+  assert.equal(Cuaderno.guess(general, supermarketOnExtraCard), 'sup');
+  assert.equal(Cuaderno.guess(generalWithChildren, supermarketOnExtraCard), 'sup');
+});
