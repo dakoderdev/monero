@@ -10,60 +10,164 @@ const Cuaderno = (() => {
   const month = (date) => date.slice(0, 7);
   // gastos que vuelven todos los meses aunque no se diga "mensual"
   const FIJOS = ['alq', 'exp', 'luz', 'agua', 'gas', 'inmo', 'cisi', 'club', 'hijosalq', 'facu'];
-  // con qué se arranca el cuaderno: lo de mamá tal cual, o lo que cada uno marque al empezar
+  const RUBROS_MAMA = [
+    'os',
+    'part',
+    'facu',
+    'horas',
+    'luz',
+    'alq',
+    'exp',
+    'agua',
+    'gas',
+    'cisi',
+    'inmo',
+    'hijosalq',
+    'sup',
+    'verd',
+    'shab',
+    'sal',
+    'reg',
+    'hijo',
+    'vac',
+    'club',
+    'don',
+    'ropa',
+    'sus',
+    'seg',
+    'mueb',
+    'salud',
+    'otro',
+    'otroin',
+    'efvo',
+    'imp',
+  ];
   const MAMA = {
-    categories: Object.keys(Leer.C),
+    categories: RUBROS_MAMA,
     fijos: FIJOS,
     rapidos: ['part', 'os', 'sup'],
     names: {},
     groups: {},
   };
-  // lo que arranca marcado para cualquiera; lo de mamá queda para quien lo marque
-  const GENERAL = [
-    'facu',
+  const SOLO_MAMA = ['horas', 'inmo', 'cisi', 'shab', 'hijosalq'];
+  const SIEMPRE = ['otroin', 'otro', 'imp', 'efvo'];
+  const INGRESOS = [
+    ['sueldo', 'Un sueldo', ['facu']],
+    ['cuenta', 'Trabajo por mi cuenta', ['indep']],
+    ['pacientes', 'Atiendo pacientes', ['part', 'os']],
+    ['alquileres', 'Alquileres que cobro', ['alqin']],
+    ['jubilacion', 'Jubilación o pensión', ['jub']],
+  ];
+  const CASA = [
+    ['alquilo', 'Alquilo', ['alq']],
+    ['propia', 'Es mía', []],
+    ['familia', 'Vivo con mi familia', []],
+  ];
+  const MENSUALES = [
     'alq',
     'exp',
     'luz',
-    'agua',
     'gas',
+    'agua',
+    'net',
+    'prep',
     'seg',
-    'mueb',
+    'sus',
+    'club',
+    'educ',
+    'cuotas',
+  ];
+  const DIARIO = [
     'sup',
     'verd',
-    'reg',
+    'deliv',
+    'trans',
     'salud',
     'ropa',
-    'sus',
     'sal',
     'vac',
-    'club',
+    'reg',
+    'hijo',
+    'masc',
+    'mueb',
     'don',
+    'ahorro',
   ];
-  const OPCIONALES = ['part', 'os', 'horas', 'inmo', 'cisi', 'shab', 'hijo', 'hijosalq'];
-  // sin estos no se puede anotar "otra cosa" ni leer bien un extracto
-  const SIEMPRE = ['otroin', 'otro', 'imp', 'efvo'];
-  const RAPIDOS = ['part', 'os', 'facu', 'sup', 'sal', 'otroin', 'otro'];
-  // si el grupo no tiene nada de lo de mamá, lleva un nombre general
-  const RENOMBRES = {
-    'Otros trabajos': 'Trabajo',
-    'Hijos y regalos': 'Regalos',
+  const RESPUESTAS = {
+    ingresos: ['sueldo'],
+    casa: '',
+    mensuales: ['luz', 'gas', 'agua', 'net'],
+    montos: {},
+    diario: ['sup', 'trans', 'salud', 'ropa', 'sal', 'reg'],
+  };
+  const NOMBRES = {
+    facu: 'Sueldo',
+    part: 'Pacientes particulares',
+    club: 'Club o gimnasio',
+    hijo: 'Hijos',
+  };
+  const GRUPOS = {
+    'Otros trabajos': 'Ingresos',
+    'Hijos y regalos': 'Familia y regalos',
     'Club y comunidad': 'Club y donaciones',
   };
-  function general(chosen = GENERAL) {
+  const RAPIDOS = [
+    'part',
+    'os',
+    'facu',
+    'indep',
+    'jub',
+    'alqin',
+    'sup',
+    'deliv',
+    'trans',
+    'sal',
+    'salud',
+    'ropa',
+    'otro',
+  ];
+  function plan(answers = RESPUESTAS) {
+    const { ingresos = [], casa = '', mensuales = [], montos = {}, diario = [] } = answers;
+    const from = (list, options) =>
+      list.flatMap((id) => {
+        const o = options.find((x) => x[0] === id);
+        if (!o) throw Error('No existe esa respuesta.');
+        return o[2];
+      });
+    const chosen = [
+      ...from(ingresos, INGRESOS),
+      ...(casa ? from([casa], CASA) : []),
+      ...mensuales,
+      ...diario,
+    ];
+    for (const c of chosen)
+      if (!Object.hasOwn(Leer.C, c) || SOLO_MAMA.includes(c)) throw Error('Ese rubro no existe.');
+    if (!ingresos.length) chosen.push('facu');
     const categories = Object.keys(Leer.C).filter((c) => chosen.includes(c) || SIEMPRE.includes(c));
+    const monthly = ['facu', 'jub', 'alqin', ...mensuales, ...(casa === 'alquilo' ? ['alq'] : [])];
+    const fijos = [...new Set(monthly)].filter((c) => categories.includes(c));
+    const income = RAPIDOS.filter((c) => categories.includes(c) && Leer.C[c][2]);
+    const spent = RAPIDOS.filter((c) => categories.includes(c) && !Leer.C[c][2]);
+    const first = income[0] === 'part' ? income.slice(0, 2) : income.slice(0, 1);
+    const rapidos = [...first, ...spent].slice(0, 3);
+    const amounts = {};
+    for (const [c, v] of Object.entries(montos))
+      if (fijos.includes(c) && Number.isSafeInteger(v) && v > 0) amounts[c] = v;
+    return { categories, fijos, rapidos, montos: amounts };
+  }
+  function general(book) {
+    const categories = book.categories || plan().categories;
     return {
       categories,
-      fijos: FIJOS.filter((c) => categories.includes(c)),
-      rapidos: RAPIDOS.filter((c) => categories.includes(c)).slice(0, 3),
-      names: { facu: 'Sueldo' },
-      groups: RENOMBRES,
-      extra: OPCIONALES.filter((c) => categories.includes(c)),
+      fijos: book.fijos || FIJOS.filter((c) => categories.includes(c)),
+      rapidos: book.rapidos || plan().rapidos,
+      montos: book.montos || {},
+      names: NOMBRES,
+      groups: GRUPOS,
     };
   }
-  // un cuaderno guardado antes de poder elegir es el de mamá
-  const setup = (book) => (book.setup === 'general' ? general(book.categories) : MAMA);
+  const setup = (book) => (book.setup === 'general' ? general(book) : MAMA);
   const fijos = (book) => setup(book).fijos;
-  // nada guardado y nada elegido: todavía no se eligió cómo empezar
   const fresh = (book) =>
     !book.setup &&
     !book.entries.length &&
@@ -71,16 +175,13 @@ const Cuaderno = (() => {
     !book.statements.length &&
     !book.rows.length &&
     !Object.keys(book.rules).length;
-  // "mama": todo lo de ella; "general": lo marcado al empezar
-  function start(book, name, chosen = GENERAL) {
+  function start(book, name, answers = RESPUESTAS) {
     if (name === 'mama') {
       book.setup = 'mama';
       return;
     }
     if (name !== 'general') throw Error('No existe ese comienzo.');
-    if (!chosen.every((c) => Object.hasOwn(Leer.C, c))) throw Error('Ese rubro no existe.');
-    book.setup = 'general';
-    book.categories = general(chosen).categories;
+    Object.assign(book, plan(answers), { setup: 'general' });
   }
   function empty(rules = {}) {
     return { entries: [], bills: [], statements: [], rows: [], rules: { ...rules } };
@@ -153,7 +254,13 @@ const Cuaderno = (() => {
           !book.bills.some((b) => b.category === c) &&
           !book.entries.some((e) => e.category === c && month(e.date) === period),
       )
-      .map((c) => ({ id: c, category: c, kind: Leer.C[c][2] ? 'income' : 'expense', name: '' }));
+      .map((c) => ({
+        id: c,
+        category: c,
+        kind: Leer.C[c][2] ? 'income' : 'expense',
+        name: '',
+        amount: setup(book).montos?.[c],
+      }));
   }
   function stop(book, id, period) {
     const bill = book.bills.find((b) => b.id === id);
@@ -269,7 +376,6 @@ const Cuaderno = (() => {
       .trim() +
     '|' +
     (row.signedAmount > 0);
-  // lo que el cuaderno no usa no se sugiere: queda para preguntar
   function guess(book, row) {
     const c = guessAny(book, row);
     return c && c !== 'pending' && !setup(book).categories.includes(c) ? 'pending' : c;
@@ -290,6 +396,7 @@ const Cuaderno = (() => {
     if (!income && /pull (and )?bear|grimoldi|\bzara\b/.test(text)) return 'ropa';
     if (!income && /extraccion|cajero/.test(text)) return 'efvo';
     const category = Leer.cats(text)[0];
+    if (category === 'os' && !income) return 'prep';
     return category && !!Leer.C[category][2] === income ? category : 'pending';
   }
   function record(book, row, decision) {
@@ -358,9 +465,15 @@ const Cuaderno = (() => {
   return {
     FIJOS,
     MAMA,
-    GENERAL,
-    OPCIONALES,
+    SOLO_MAMA,
     SIEMPRE,
+    INGRESOS,
+    CASA,
+    MENSUALES,
+    DIARIO,
+    RESPUESTAS,
+    NOMBRES,
+    plan,
     setup,
     fijos,
     fresh,

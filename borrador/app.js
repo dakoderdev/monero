@@ -8,19 +8,14 @@ const esc = (s) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 const moneyText = (cents) => '$' + Math.round(cents / 100).toLocaleString('es-AR');
+const pesosText = (cents) =>
+  (cents / 100).toLocaleString('es-AR', { maximumFractionDigits: 2, minimumFractionDigits: 0 });
 const fmt = (date, options) =>
   new Date(date).toLocaleDateString('es-AR', { ...options, timeZone: 'UTC' });
 const dateText = (date) => fmt(date, { day: 'numeric', month: 'short', year: 'numeric' });
 const custom = (c) => c === 'otro' || c === 'otroin';
-// el nombre de un rubro en este cuaderno: el comienzo general llama "Sueldo" al de facultad
 const catName = (c) => (state && Cuaderno.setup(book()).names[c]) || C[c][0];
-// un grupo con algo de lo de mamá marcado conserva su nombre: "Hijos y regalos"
-function groupName(g) {
-  if (!state) return g;
-  const { groups, extra = [] } = Cuaderno.setup(book());
-  const own = GRUPOS.find((x) => x[0] === g)?.[1] || [];
-  return groups[g] && !own.some((c) => extra.includes(c)) ? groups[g] : g;
-}
+const groupName = (g) => (state && Cuaderno.setup(book()).groups[g]) || g;
 const inUse = (c) => !state || Cuaderno.setup(book()).categories.includes(c);
 const categoryName = (e) => (custom(e.category) && e.label ? e.label : catName(e.category));
 const billName = (b) => b.name || categoryName(b);
@@ -188,13 +183,15 @@ function opener(k, text) {
 }
 const GRUPOS = [
   ['Consultorio', ['part', 'os']],
-  ['Otros trabajos', ['facu', 'horas', 'otroin']],
-  ['Casa', ['alq', 'exp', 'luz', 'agua', 'gas', 'inmo', 'seg', 'mueb']],
-  ['Comida', ['sup', 'verd', 'shab']],
-  ['Hijos y regalos', ['hijo', 'hijosalq', 'reg']],
-  ['Personal', ['salud', 'ropa', 'sus']],
+  ['Otros trabajos', ['facu', 'indep', 'jub', 'alqin', 'horas', 'otroin']],
+  ['Casa', ['alq', 'exp', 'luz', 'agua', 'gas', 'net', 'inmo', 'seg', 'mueb']],
+  ['Comida', ['sup', 'verd', 'deliv', 'shab']],
+  ['Transporte', ['trans']],
+  ['Hijos y regalos', ['hijo', 'hijosalq', 'masc', 'reg']],
+  ['Personal', ['salud', 'prep', 'ropa', 'educ', 'sus']],
   ['Salidas y viajes', ['sal', 'vac']],
   ['Club y comunidad', ['club', 'cisi', 'don']],
+  ['Ahorro y deudas', ['ahorro', 'cuotas']],
   ['Otros', ['imp', 'efvo', 'otro']],
 ];
 // primero lo que entra, después lo que sale
@@ -522,6 +519,8 @@ const COLOR = {
   Personal: '#b07400',
   'Salidas y viajes': '#c43f77',
   'Club y comunidad': '#6b8e00',
+  Transporte: '#7a4fc4',
+  'Ahorro y deudas': '#0f7f8c',
   Otros: '#6f7672',
 };
 // un punto por cada 1%, sobre un ancho de cien; lo que existe se ve aunque sea con uno
@@ -645,8 +644,7 @@ function chart() {
 }
 function showTab(name = tab) {
   tab = name;
-  // al empezar, y mientras se contesta el extracto, no hay otra cosa en pantalla
-  const inicio = !!state && Cuaderno.fresh(book());
+  const inicio = !!state && (Cuaderno.fresh(book()) || obListo);
   $('#inicio').hidden = !inicio;
   const asking = inicio || !!review || !!$('#dolar');
   for (const id of ['cuaderno', 'anotar']) $('#' + id).hidden = asking || tab !== id;
@@ -719,6 +717,7 @@ function draw() {
               b.id +
               '">' +
               esc(billName(b)) +
+              (b.amount ? ' <small>' + moneyText(b.amount) + '</small>' : '') +
               '</button><button data-end="' +
               b.id +
               '">Dejar de repetir</button></div>',
@@ -758,8 +757,23 @@ const PHRASE = {
   seg: 'es el seguro',
   mueb: 'son muebles',
   salud: 'es de farmacia o salud',
+  indep: 'es de tu trabajo por tu cuenta',
+  jub: 'es la jubilación o la pensión',
+  alqin: 'es un alquiler que cobrás',
+  net: 'es internet o el celular',
+  prep: 'es la prepaga',
+  trans: 'es transporte o nafta',
+  deliv: 'es comida afuera o delivery',
+  masc: 'es para las mascotas',
+  educ: 'es educación',
+  cuotas: 'es una cuota o un préstamo',
+  ahorro: 'es ahorro',
   otro: 'es otro gasto',
 };
+const phrase = (c) =>
+  Cuaderno.setup(book()).names[c]
+    ? { facu: 'es el sueldo', club: 'es el club o el gimnasio' }[c] || PHRASE[c]
+    : PHRASE[c];
 // el texto del banco, reducido a quién fue
 function short(n) {
   const id = n.match(/\d{11}/);
@@ -1006,7 +1020,7 @@ function renderReview() {
             '" data-c="' +
             c +
             '">Sí, ' +
-            PHRASE[c] +
+            phrase(c) +
             '</button><button class="otra" data-abre="' +
             esc(k) +
             '">No, fue otra cosa</button>'
@@ -1241,14 +1255,8 @@ document.addEventListener('click', async (event) => {
   const b = event.target.closest('button');
   if (!b || busy || !state) return;
   const s = b.dataset;
-  if (s.elige) {
-    if (!elegidos.delete(s.elige)) elegidos.add(s.elige);
-    renderInicio();
-    $('#inicio [data-elige="' + s.elige + '"]')?.focus();
-    return;
-  }
-  if (s.inicio) {
-    await empezar(s.inicio);
+  if (b.closest('#inicio')) {
+    await inicioClick({ ...s });
     return;
   }
   if (s.masHijo !== undefined) {
@@ -1407,6 +1415,11 @@ document.addEventListener('click', async (event) => {
       name: bill ? billName(bill) : catName(c),
     };
     if (period !== today().slice(0, 7)) nuevo.fecha.value = period + '-01';
+    const amount = !bill && Cuaderno.setup(book()).montos?.[c];
+    if (amount) {
+      nuevo.importe.value = pesosText(amount);
+      amountBefore = nuevo.importe.value.replace(/\./g, '');
+    }
     renderEntry();
     nuevo.importe.focus({ preventScroll: true });
     return;
@@ -1429,35 +1442,206 @@ addEventListener('drop', (e) => {
   document.body.classList.remove('over');
   if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]);
 });
-// ---- la primera vez: cada uno marca lo suyo; lo de mamá sale con un toque secreto
-const elegidos = new Set(Cuaderno.GENERAL);
-function renderInicio() {
-  const chip = (c) =>
-    '<button type="button" data-elige="' +
-    c +
+let obPaso = 0,
+  obListo = false,
+  respuestas = structuredClone(Cuaderno.RESPUESTAS),
+  montosTexto = {};
+const PREGUNTAS = 4;
+const toggle = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
+const mensualesOfrecidos = () =>
+  Cuaderno.MENSUALES.filter((c) => c !== 'alq' || respuestas.casa === 'alquilo');
+function opcion(attr, value, text, pressed) {
+  return (
+    '<button type="button" data-' +
+    attr +
+    '="' +
+    value +
     '" aria-pressed="' +
-    elegidos.has(c) +
+    pressed +
     '">' +
-    esc(c === 'facu' ? 'Sueldo' : C[c][0]) +
-    '</button>';
-  $('#inicio-rubros').innerHTML =
-    '<div class="rubros">' +
-    grouped(
-      Object.keys(C).filter((c) => !Cuaderno.SIEMPRE.includes(c)),
-      chip,
-    ) +
-    '</div>';
+    esc(text) +
+    '</button>'
+  );
+}
+function respuestasFinales() {
+  const montos = {};
+  for (const [c, text] of Object.entries(montosTexto)) {
+    const v = money(text);
+    if (v > 0) montos[c] = Cuaderno.cents(v);
+  }
+  const mensuales = respuestas.mensuales.filter((c) => mensualesOfrecidos().includes(c));
+  return { ...respuestas, mensuales, montos };
+}
+const nombreGeneral = (c) => Cuaderno.NOMBRES?.[c] || C[c][0];
+const PASOS = [
+  {
+    titulo: 'Hola, esto es Monero',
+    texto:
+      'Monero es un cuaderno para anotar lo que entra y lo que sale, y ver el mes de un vistazo. Te hago cuatro preguntas para armarlo a tu medida. Todo queda guardado en este dispositivo.',
+    boton: 'Empezar',
+    cuerpo: () => '',
+  },
+  {
+    titulo: '¿De dónde viene tu plata?',
+    texto: 'Marcá todo lo que corresponda.',
+    cuerpo: () =>
+      '<div class="opciones" role="group" aria-label="Ingresos">' +
+      Cuaderno.INGRESOS.map(([id, text]) =>
+        opcion('ingreso', id, text, respuestas.ingresos.includes(id)),
+      ).join('') +
+      '</div>',
+  },
+  {
+    titulo: '¿Dónde vivís?',
+    texto: 'Así sé si el alquiler va entre los gastos de cada mes.',
+    cuerpo: () =>
+      '<div class="opciones una" role="group" aria-label="Dónde vivís">' +
+      Cuaderno.CASA.map(([id, text]) => opcion('casa', id, text, respuestas.casa === id)).join('') +
+      '</div>',
+  },
+  {
+    titulo: '¿Qué pagás todos los meses?',
+    texto:
+      'Te lo recuerdo cada mes hasta que lo anotes. Si sabés cuánto es más o menos, escribilo y ya viene cargado.',
+    cuerpo: () =>
+      '<div class="opciones" role="group" aria-label="Gastos de todos los meses">' +
+      mensualesOfrecidos()
+        .map((c) => {
+          const on = respuestas.mensuales.includes(c);
+          return (
+            '<div class="fila">' +
+            opcion('mensual', c, nombreGeneral(c), on) +
+            (on
+              ? '<label>Cuánto, más o menos <input data-monto="' +
+                c +
+                '" inputmode="decimal" placeholder="$ opcional" aria-label="Cuánto es ' +
+                esc(nombreGeneral(c)) +
+                ', más o menos" value="' +
+                esc(montosTexto[c] || '') +
+                '" /></label>'
+              : '') +
+            '</div>'
+          );
+        })
+        .join('') +
+      '</div>',
+  },
+  {
+    titulo: '¿En qué se te va la plata en el día a día?',
+    texto: 'Marcá lo que uses. Lo demás va a "Otros gastos".',
+    cuerpo: () =>
+      '<div class="chips" role="group" aria-label="Gastos del día a día">' +
+      Cuaderno.DIARIO.map((c) =>
+        opcion('diario', c, nombreGeneral(c), respuestas.diario.includes(c)),
+      ).join('') +
+      '</div>',
+  },
+  {
+    titulo: 'Así queda tu cuaderno',
+    texto: 'Si algo no va, volvé atrás y cambialo.',
+    boton: 'Crear mi cuaderno',
+    cuerpo: () => {
+      const p = Cuaderno.plan(respuestasFinales());
+      const lista = (cs, amount) =>
+        '<ul>' +
+        cs
+          .map(
+            (c) =>
+              '<li>' +
+              esc(nombreGeneral(c)) +
+              (amount && p.montos[c] ? ' <small>' + moneyText(p.montos[c]) + '</small>' : '') +
+              '</li>',
+          )
+          .join('') +
+        '</ul>';
+      const uses = p.categories.filter((c) => !Cuaderno.SIEMPRE.includes(c));
+      const entra = uses.filter((c) => C[c][2]);
+      const diario = uses.filter((c) => !C[c][2] && !p.fijos.includes(c));
+      return (
+        '<div class="resumen">' +
+        '<div><h2>Lo que entra</h2>' +
+        lista(entra) +
+        '</div>' +
+        (p.fijos.some((c) => !C[c][2])
+          ? '<div><h2>Te recuerdo cada mes</h2>' +
+            lista(
+              p.fijos.filter((c) => !C[c][2]),
+              true,
+            ) +
+            '</div>'
+          : '') +
+        (diario.length ? '<div><h2>Día a día</h2>' + lista(diario) + '</div>' : '') +
+        '<div><h2>Botones para anotar rápido</h2>' +
+        lista(p.rapidos) +
+        '</div>' +
+        '</div>'
+      );
+    },
+  },
+];
+function renderInicio() {
+  const listo = obListo;
+  const paso = PASOS[obPaso];
+  $('#inicio-atras').hidden = listo || obPaso === 0;
+  $('#inicio-saltar').hidden = listo || obPaso > PREGUNTAS;
+  $('#inicio-avance').hidden = listo || obPaso === 0 || obPaso > PREGUNTAS;
+  $('#inicio-cuenta').textContent = 'Pregunta ' + obPaso + ' de ' + PREGUNTAS;
+  $('.barra span').style.setProperty('--avance', (obPaso / PREGUNTAS) * 100 + '%');
+  $('#inicio-titulo').textContent = listo ? 'Tu cuaderno está listo' : paso.titulo;
+  $('#inicio-texto').textContent = listo
+    ? 'Empezá anotando algo de hoy, o subí el resumen de tu banco y lo ordeno yo.'
+    : paso.texto;
+  $('#inicio-cuerpo').innerHTML = listo ? '' : paso.cuerpo();
+  $('#empezar').textContent = listo ? 'Anotar algo' : paso.boton || 'Seguir';
+  $('#inicio-otro').hidden = !listo;
+  $('#inicio-otro').textContent = 'Subir un resumen del banco';
+}
+function irA(paso) {
+  obPaso = Math.max(0, Math.min(PASOS.length - 1, paso));
+  renderInicio();
+  scrollTo(0, 0);
+  $('#inicio-titulo').focus({ preventScroll: true });
 }
 async function empezar(name) {
-  if (await commit((next) => Cuaderno.start(next, name, [...elegidos]))) {
+  const answers = name === 'general' ? respuestasFinales() : undefined;
+  if (await commit((next) => Cuaderno.start(next, name, answers))) {
+    obListo = name === 'general';
     resetEntry();
-    showTab();
+    renderInicio();
+    showTab('cuaderno');
     draw();
+    if (obListo) $('#inicio-titulo').focus({ preventScroll: true });
   }
 }
-// tres toques seguidos en el título arman el cuaderno de mamá, tal cual
+async function inicioClick(s) {
+  if (s.ingreso) respuestas.ingresos = toggle(respuestas.ingresos, s.ingreso);
+  else if (s.casa) respuestas.casa = respuestas.casa === s.casa ? '' : s.casa;
+  else if (s.mensual) respuestas.mensuales = toggle(respuestas.mensuales, s.mensual);
+  else if (s.diario) respuestas.diario = toggle(respuestas.diario, s.diario);
+  else if (s.ob === 'atras') return irA(obPaso - 1);
+  else if (s.ob === 'saltar') return empezar('general');
+  else if (s.ob === 'seguir' && obListo) {
+    obListo = false;
+    showTab('anotar');
+    return;
+  } else if (s.ob === 'otro' && obListo) {
+    obListo = false;
+    showTab('cuaderno');
+    $('#file').click();
+    return;
+  } else if (s.ob === 'seguir')
+    return obPaso === PASOS.length - 1 ? empezar('general') : irA(obPaso + 1);
+  const key = Object.keys(s)[0];
+  renderInicio();
+  $('#inicio [data-' + key + '="' + s[key] + '"]')?.focus();
+}
+$('#inicio-cuerpo').addEventListener('input', (e) => {
+  const c = e.target.dataset.monto;
+  if (c) montosTexto[c] = e.target.value;
+});
 let toques = [];
 $('#inicio-titulo').addEventListener('click', () => {
+  if (obListo) return;
   const now = Date.now();
   toques = [...toques.filter((t) => now - t < 1500), now];
   if (toques.length >= 3 && !busy) {
@@ -1472,7 +1656,6 @@ async function init() {
   try {
     db = await Cuaderno.openStore();
     state = await Cuaderno.transact(db, notebook, undefined, (existing) => existing || seed());
-    // o abrir la app con #mama: el enlace para mandarle a ella
     if (Cuaderno.fresh(book()) && location.hash === '#mama') {
       await empezar('mama');
     }
