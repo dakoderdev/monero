@@ -10,52 +10,58 @@ const Cuaderno = (() => {
   const month = (date) => date.slice(0, 7);
   // gastos que vuelven todos los meses aunque no se diga "mensual"
   const FIJOS = ['alq', 'exp', 'luz', 'agua', 'gas', 'inmo', 'cisi', 'club', 'hijosalq', 'facu'];
-  // con qué se arranca el cuaderno: lo de mamá tal cual, o algo general para cualquiera
-  const SETUPS = {
-    mama: {
-      categories: Object.keys(Leer.C),
-      fijos: FIJOS,
-      rapidos: ['part', 'os', 'sup'],
-      names: {},
-      groups: {},
-    },
-    general: {
-      categories: [
-        'facu',
-        'otroin',
-        'alq',
-        'exp',
-        'luz',
-        'agua',
-        'gas',
-        'seg',
-        'mueb',
-        'sup',
-        'verd',
-        'reg',
-        'salud',
-        'ropa',
-        'sus',
-        'sal',
-        'vac',
-        'club',
-        'don',
-        'imp',
-        'otro',
-        'efvo',
-      ],
-      fijos: ['alq', 'exp', 'luz', 'agua', 'gas'],
-      rapidos: ['facu', 'sup', 'sal'],
-      names: { facu: 'Sueldo' },
-      groups: {
-        'Otros trabajos': 'Trabajo',
-        'Hijos y regalos': 'Regalos',
-        'Club y comunidad': 'Club y donaciones',
-      },
-    },
+  // con qué se arranca el cuaderno: lo de mamá tal cual, o lo que cada uno marque al empezar
+  const MAMA = {
+    categories: Object.keys(Leer.C),
+    fijos: FIJOS,
+    rapidos: ['part', 'os', 'sup'],
+    names: {},
+    groups: {},
   };
+  // lo que arranca marcado para cualquiera; lo de mamá queda para quien lo marque
+  const GENERAL = [
+    'facu',
+    'alq',
+    'exp',
+    'luz',
+    'agua',
+    'gas',
+    'seg',
+    'mueb',
+    'sup',
+    'verd',
+    'reg',
+    'salud',
+    'ropa',
+    'sus',
+    'sal',
+    'vac',
+    'club',
+    'don',
+  ];
+  const OPCIONALES = ['part', 'os', 'horas', 'inmo', 'cisi', 'shab', 'hijo', 'hijosalq'];
+  // sin estos no se puede anotar "otra cosa" ni leer bien un extracto
+  const SIEMPRE = ['otroin', 'otro', 'imp', 'efvo'];
+  const RAPIDOS = ['part', 'os', 'facu', 'sup', 'sal', 'otroin', 'otro'];
+  // si el grupo no tiene nada de lo de mamá, lleva un nombre general
+  const RENOMBRES = {
+    'Otros trabajos': 'Trabajo',
+    'Hijos y regalos': 'Regalos',
+    'Club y comunidad': 'Club y donaciones',
+  };
+  function general(chosen = GENERAL) {
+    const categories = Object.keys(Leer.C).filter((c) => chosen.includes(c) || SIEMPRE.includes(c));
+    return {
+      categories,
+      fijos: FIJOS.filter((c) => categories.includes(c)),
+      rapidos: RAPIDOS.filter((c) => categories.includes(c)).slice(0, 3),
+      names: { facu: 'Sueldo' },
+      groups: RENOMBRES,
+      extra: OPCIONALES.filter((c) => categories.includes(c)),
+    };
+  }
   // un cuaderno guardado antes de poder elegir es el de mamá
-  const setup = (book) => SETUPS[book.setup] || SETUPS.mama;
+  const setup = (book) => (book.setup === 'general' ? general(book.categories) : MAMA);
   const fijos = (book) => setup(book).fijos;
   // nada guardado y nada elegido: todavía no se eligió cómo empezar
   const fresh = (book) =>
@@ -65,9 +71,16 @@ const Cuaderno = (() => {
     !book.statements.length &&
     !book.rows.length &&
     !Object.keys(book.rules).length;
-  function start(book, name) {
-    if (!Object.hasOwn(SETUPS, name)) throw Error('No existe ese comienzo.');
-    book.setup = name;
+  // "mama": todo lo de ella; "general": lo marcado al empezar
+  function start(book, name, chosen = GENERAL) {
+    if (name === 'mama') {
+      book.setup = 'mama';
+      return;
+    }
+    if (name !== 'general') throw Error('No existe ese comienzo.');
+    if (!chosen.every((c) => Object.hasOwn(Leer.C, c))) throw Error('Ese rubro no existe.');
+    book.setup = 'general';
+    book.categories = general(chosen).categories;
   }
   function empty(rules = {}) {
     return { entries: [], bills: [], statements: [], rows: [], rules: { ...rules } };
@@ -344,7 +357,10 @@ const Cuaderno = (() => {
   }
   return {
     FIJOS,
-    SETUPS,
+    MAMA,
+    GENERAL,
+    OPCIONALES,
+    SIEMPRE,
     setup,
     fijos,
     fresh,

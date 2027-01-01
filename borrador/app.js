@@ -14,7 +14,13 @@ const dateText = (date) => fmt(date, { day: 'numeric', month: 'short', year: 'nu
 const custom = (c) => c === 'otro' || c === 'otroin';
 // el nombre de un rubro en este cuaderno: el comienzo general llama "Sueldo" al de facultad
 const catName = (c) => (state && Cuaderno.setup(book()).names[c]) || C[c][0];
-const groupName = (g) => (state && Cuaderno.setup(book()).groups[g]) || g;
+// un grupo con algo de lo de mamá marcado conserva su nombre: "Hijos y regalos"
+function groupName(g) {
+  if (!state) return g;
+  const { groups, extra = [] } = Cuaderno.setup(book());
+  const own = GRUPOS.find((x) => x[0] === g)?.[1] || [];
+  return groups[g] && !own.some((c) => extra.includes(c)) ? groups[g] : g;
+}
 const inUse = (c) => !state || Cuaderno.setup(book()).categories.includes(c);
 const categoryName = (e) => (custom(e.category) && e.label ? e.label : catName(e.category));
 const billName = (b) => b.name || categoryName(b);
@@ -1235,12 +1241,14 @@ document.addEventListener('click', async (event) => {
   const b = event.target.closest('button');
   if (!b || busy || !state) return;
   const s = b.dataset;
+  if (s.elige) {
+    if (!elegidos.delete(s.elige)) elegidos.add(s.elige);
+    renderInicio();
+    $('#inicio [data-elige="' + s.elige + '"]')?.focus();
+    return;
+  }
   if (s.inicio) {
-    if (await commit((next) => Cuaderno.start(next, s.inicio))) {
-      resetEntry();
-      showTab();
-      draw();
-    }
+    await empezar(s.inicio);
     return;
   }
   if (s.masHijo !== undefined) {
@@ -1421,6 +1429,42 @@ addEventListener('drop', (e) => {
   document.body.classList.remove('over');
   if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]);
 });
+// ---- la primera vez: cada uno marca lo suyo; lo de mamá sale con un toque secreto
+const elegidos = new Set(Cuaderno.GENERAL);
+function renderInicio() {
+  const chip = (c) =>
+    '<button type="button" data-elige="' +
+    c +
+    '" aria-pressed="' +
+    elegidos.has(c) +
+    '">' +
+    esc(c === 'facu' ? 'Sueldo' : C[c][0]) +
+    '</button>';
+  $('#inicio-rubros').innerHTML =
+    '<div class="rubros">' +
+    grouped(
+      Object.keys(C).filter((c) => !Cuaderno.SIEMPRE.includes(c)),
+      chip,
+    ) +
+    '</div>';
+}
+async function empezar(name) {
+  if (await commit((next) => Cuaderno.start(next, name, [...elegidos]))) {
+    resetEntry();
+    showTab();
+    draw();
+  }
+}
+// tres toques seguidos en el título arman el cuaderno de mamá, tal cual
+let toques = [];
+$('#inicio-titulo').addEventListener('click', () => {
+  const now = Date.now();
+  toques = [...toques.filter((t) => now - t < 1500), now];
+  if (toques.length >= 3 && !busy) {
+    toques = [];
+    empezar('mama');
+  }
+});
 async function init() {
   resetEntry();
   showTab();
@@ -1428,6 +1472,11 @@ async function init() {
   try {
     db = await Cuaderno.openStore();
     state = await Cuaderno.transact(db, notebook, undefined, (existing) => existing || seed());
+    // o abrir la app con #mama: el enlace para mandarle a ella
+    if (Cuaderno.fresh(book()) && location.hash === '#mama') {
+      await empezar('mama');
+    }
+    renderInicio();
     resetEntry();
     showTab();
     draw();
