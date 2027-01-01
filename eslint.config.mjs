@@ -17,6 +17,7 @@ const globalsSharedBetweenScriptsBySourceFile = {
     'ALCANCE_DEL_RESPLANDOR',
     'SEGUNDOS_POR_RESPIRO',
     'LUZ_MINIMA_AL_RESPIRAR',
+    'formatAmountAsTyped',
   ],
   'trama.js': ['barras'],
   'portada.js': ['portada'],

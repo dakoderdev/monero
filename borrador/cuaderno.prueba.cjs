@@ -6,11 +6,11 @@ const vm = require('node:vm');
 const Leer = require('./leer');
 const Calendario = require('./calendario');
 const read = (file) => fs.readFileSync(path.join(__dirname, file), 'utf8');
-const { Cuaderno, table, movements, tarjeta, movimientosTarjeta } = vm.runInNewContext(
+const { Cuaderno, table, movements, tarjeta, movimientosTarjeta, money } = vm.runInNewContext(
   read('cuaderno.js') +
     '\n' +
     read('extracto.js') +
-    '\n({Cuaderno,table,movements,tarjeta,movimientosTarjeta})',
+    '\n({Cuaderno,table,movements,tarjeta,movimientosTarjeta,money})',
   { crypto: require('node:crypto').webcrypto, Leer, Calendario },
 );
 const sample = movements(table(read('extracto-ejemplo.csv')), '2026-07-16');
@@ -461,4 +461,42 @@ test("charging per consultation uses general words, not Mum's patients and obra 
   ].join(' ');
   assert.doesNotMatch(shownWords, /paciente|obra social|consultorio|particular/i);
   assert.ok(!general.categories.includes('os'));
+});
+
+test('amounts show the thousands dot as they are typed and read back the same', () => {
+  const { formatAmountAsTyped } = vm.runInNewContext(
+    read('importe.js') + '\n({formatAmountAsTyped})',
+  );
+  const box = () => ({
+    value: '',
+    selectionStart: 0,
+    setSelectionRange(position) {
+      this.selectionStart = position;
+    },
+  });
+  const type = (input, keys) => {
+    let digitsBefore = '';
+    for (const key of keys) {
+      const at = input.selectionStart;
+      input.value = input.value.slice(0, at) + key + input.value.slice(at);
+      input.selectionStart = at + 1;
+      digitsBefore = formatAmountAsTyped(
+        input,
+        { inputType: 'insertText', data: key },
+        digitsBefore,
+      );
+    }
+    return input.value;
+  };
+  assert.equal(type(box(), '50000'), '50.000');
+  assert.equal(money(type(box(), '50000')), 50000);
+  assert.equal(type(box(), '1234567'), '1.234.567');
+  assert.equal(type(box(), '50 mil'), '50');
+  assert.equal(type(box(), '1500.5'), '1.500,5');
+  assert.equal(money(type(box(), '1500.5')), 1500.5);
+  const pasted = box();
+  pasted.value = '$ 45.900,50';
+  formatAmountAsTyped(pasted, { inputType: 'insertFromPaste' }, '');
+  assert.equal(pasted.value, '45.900,50');
+  assert.equal(money(pasted.value), 45900.5);
 });
