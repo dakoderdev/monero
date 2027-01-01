@@ -16,8 +16,15 @@ const compartido = Object.fromEntries(
     'DOT',
     'ponerTotal',
     'dots',
-    'braille', // importe.js
+    'braille',
+    'luzEn',
+    'grano',
+    'NUCLEO',
+    'ALCANCE',
+    'RITMO',
+    'MINIMO', // importe.js
     'barras', // trama.js
+    'portada', // portada.js
     'Cuaderno', // cuaderno.js
     'pdfjsLib', // vendor/pdfjs, cargado a pedido
   ].map((name) => [name, 'readonly']),

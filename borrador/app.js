@@ -652,7 +652,8 @@ function showTab(name = tab) {
   $('#tabs').hidden = asking;
   document.body.classList.toggle('cuaderno', tab === 'cuaderno' && !asking);
   // la barra del teléfono sigue el color de arriba de cada pestaña
-  $('meta[name=theme-color]').content = asking || tab !== 'cuaderno' ? '#E5F2EB' : '#0d0f0e';
+  const negro = inicio ? !$('#portada').hidden : !asking && tab === 'cuaderno';
+  $('meta[name=theme-color]').content = negro ? '#0d0f0e' : '#E5F2EB';
   document
     .querySelectorAll('#tabs [data-tab]')
     .forEach((b) =>
@@ -1477,7 +1478,7 @@ function respuestasFinales() {
 const nombreGeneral = (c) => Cuaderno.NOMBRES?.[c] || C[c][0];
 const PASOS = [
   {
-    titulo: 'Hola, esto es Monero',
+    titulo: '¡Bienvenido a Monero!',
     texto:
       'Monero es un cuaderno para anotar lo que entra y lo que sale, y ver el mes de un vistazo. Te hago cuatro preguntas para armarlo a tu medida. Todo queda guardado en este dispositivo.',
     boton: 'Empezar',
@@ -1591,6 +1592,7 @@ const PASO_MAMA = {
 function renderInicio() {
   const listo = obListo;
   const paso = obMama ? PASO_MAMA : PASOS[obPaso];
+  $('#portada').hidden = listo || (!obMama && obPaso > 0);
   $('#inicio-atras').hidden = listo || obMama || obPaso === 0;
   $('#inicio-saltar').hidden = listo || obMama || obPaso > PREGUNTAS;
   $('#inicio-avance').hidden = listo || obMama || obPaso === 0 || obPaso > PREGUNTAS;
@@ -1608,8 +1610,41 @@ function renderInicio() {
 function irA(paso) {
   obPaso = Math.max(0, Math.min(PASOS.length - 1, paso));
   renderInicio();
+  showTab();
   scrollTo(0, 0);
   $('#inicio-titulo').focus({ preventScroll: true });
+}
+// "Empezar" sube la hoja clara, ya con la primera pregunta, y tapa la portada
+let subiendo = false;
+async function subirHoja() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return irA(1);
+  const inicio = $('#inicio'),
+    portada = $('#portada'),
+    hoja = $('#inicio .hoja'),
+    arriba = $('.inicio-arriba'),
+    desde = hoja.getBoundingClientRect().top,
+    marco = portada.getBoundingClientRect(),
+    base = inicio.getBoundingClientRect().top;
+  subiendo = true;
+  irA(1);
+  // la portada queda quieta donde estaba, atrás, mientras la hoja la tapa
+  portada.hidden = false;
+  portada.classList.add('saliendo');
+  portada.style.top = marco.top - base + 'px';
+  portada.style.height = marco.height + 'px';
+  inicio.classList.add('subiendo');
+  document.documentElement.style.overflow = 'hidden';
+  // el borde de la hoja incluye lo que asoma por arriba (ver .subiendo en el estilo)
+  const cuanto = desde - (hoja.getBoundingClientRect().top - 100);
+  const pasos = [{ transform: 'translateY(' + cuanto + 'px)' }, { transform: 'none' }];
+  const opciones = { duration: 620, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
+  await Promise.all([hoja, arriba].map((x) => x.animate(pasos, opciones).finished));
+  portada.classList.remove('saliendo');
+  portada.removeAttribute('style');
+  portada.hidden = true;
+  inicio.classList.remove('subiendo');
+  document.documentElement.style.overflow = '';
+  subiendo = false;
 }
 async function empezar(name) {
   const answers = name === 'general' ? respuestasFinales() : undefined;
@@ -1624,6 +1659,7 @@ async function empezar(name) {
   }
 }
 async function inicioClick(s) {
+  if (subiendo) return;
   if (s.ingreso) respuestas.ingresos = toggle(respuestas.ingresos, s.ingreso);
   else if (s.casa) respuestas.casa = respuestas.casa === s.casa ? '' : s.casa;
   else if (s.mensual) respuestas.mensuales = toggle(respuestas.mensuales, s.mensual);
@@ -1643,7 +1679,8 @@ async function inicioClick(s) {
     showTab('cuaderno');
     $('#file').click();
     return;
-  } else if (s.ob === 'seguir')
+  } else if (s.ob === 'seguir' && obPaso === 0) return subirHoja();
+  else if (s.ob === 'seguir')
     return obPaso === PASOS.length - 1 ? empezar('general') : irA(obPaso + 1);
   const key = Object.keys(s)[0];
   renderInicio();
@@ -1653,6 +1690,7 @@ $('#inicio-cuerpo').addEventListener('input', (e) => {
   const c = e.target.dataset.monto;
   if (c) montosTexto[c] = e.target.value;
 });
+portada($('#portada canvas'));
 async function init() {
   resetEntry();
   showTab();
