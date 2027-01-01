@@ -274,6 +274,7 @@ test('fixed bills are expected without amounts until noted or stopped', () => {
 });
 
 const NUEVOS = [
+  'ayuda',
   'indep',
   'jub',
   'alqin',
@@ -384,6 +385,19 @@ test('the answers decide categories, monthly bills with amounts and quick button
     Array.from(Cuaderno.due(book, '2027-01'), (b) => b.category),
     ['alq'],
   );
+});
+
+test('someone who does not work can start with money they receive, or with nothing', () => {
+  const helped = Cuaderno.empty();
+  Cuaderno.start(helped, 'general', { ingresos: ['ayuda'], diario: ['sup'] });
+  const mine = Cuaderno.setup(helped);
+  assert.ok(mine.categories.includes('ayuda'));
+  assert.ok(!mine.categories.includes('facu'));
+  assert.deepEqual(Array.from(mine.rapidos), ['ayuda', 'sup', 'otro']);
+  const none = Cuaderno.empty();
+  Cuaderno.start(none, 'general', { ingresos: [], diario: ['sup'] });
+  assert.ok(!Cuaderno.setup(none).categories.includes('facu'));
+  assert.deepEqual(Array.from(Cuaderno.setup(none).rapidos), ['sup', 'otro']);
 });
 
 test('a bank statement never suggests a category the notebook does not use', () => {

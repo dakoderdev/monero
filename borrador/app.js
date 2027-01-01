@@ -183,7 +183,7 @@ function opener(k, text) {
 }
 const GRUPOS = [
   ['Consultorio', ['part', 'os']],
-  ['Otros trabajos', ['facu', 'indep', 'jub', 'alqin', 'horas', 'otroin']],
+  ['Otros trabajos', ['facu', 'indep', 'jub', 'alqin', 'ayuda', 'horas', 'otroin']],
   ['Casa', ['alq', 'exp', 'luz', 'agua', 'gas', 'net', 'inmo', 'seg', 'mueb']],
   ['Comida', ['sup', 'verd', 'deliv', 'shab']],
   ['Transporte', ['trans']],
@@ -760,6 +760,7 @@ const PHRASE = {
   indep: 'es de tu trabajo por tu cuenta',
   jub: 'es la jubilación o la pensión',
   alqin: 'es un alquiler que cobrás',
+  ayuda: 'es plata que te pasaron',
   net: 'es internet o el celular',
   prep: 'es la prepaga',
   trans: 'es transporte o nafta',
@@ -1444,6 +1445,7 @@ addEventListener('drop', (e) => {
 });
 let obPaso = 0,
   obListo = false,
+  obMama = false,
   respuestas = structuredClone(Cuaderno.RESPUESTAS),
   montosTexto = {};
 const PREGUNTAS = 4;
@@ -1483,7 +1485,7 @@ const PASOS = [
   },
   {
     titulo: '¿De dónde viene tu plata?',
-    texto: 'Marcá todo lo que corresponda.',
+    texto: 'Marcá todo lo que corresponda. Si ahora no te entra nada, seguí sin marcar.',
     cuerpo: () =>
       '<div class="opciones" role="group" aria-label="Ingresos">' +
       Cuaderno.INGRESOS.map(([id, text]) =>
@@ -1579,12 +1581,19 @@ const PASOS = [
     },
   },
 ];
+const PASO_MAMA = {
+  titulo: 'Tu cuaderno ya está armado',
+  texto:
+    'Este enlace trae tu cuaderno de siempre: el consultorio, la obra social, la facultad y los gastos de la casa, con los mismos botones. Si el enlace no era para vos, armá el tuyo.',
+  boton: 'Empezar con este cuaderno',
+  cuerpo: () => '',
+};
 function renderInicio() {
   const listo = obListo;
-  const paso = PASOS[obPaso];
-  $('#inicio-atras').hidden = listo || obPaso === 0;
-  $('#inicio-saltar').hidden = listo || obPaso > PREGUNTAS;
-  $('#inicio-avance').hidden = listo || obPaso === 0 || obPaso > PREGUNTAS;
+  const paso = obMama ? PASO_MAMA : PASOS[obPaso];
+  $('#inicio-atras').hidden = listo || obMama || obPaso === 0;
+  $('#inicio-saltar').hidden = listo || obMama || obPaso > PREGUNTAS;
+  $('#inicio-avance').hidden = listo || obMama || obPaso === 0 || obPaso > PREGUNTAS;
   $('#inicio-cuenta').textContent = 'Pregunta ' + obPaso + ' de ' + PREGUNTAS;
   $('.barra span').style.setProperty('--avance', (obPaso / PREGUNTAS) * 100 + '%');
   $('#inicio-titulo').textContent = listo ? 'Tu cuaderno está listo' : paso.titulo;
@@ -1593,8 +1602,8 @@ function renderInicio() {
     : paso.texto;
   $('#inicio-cuerpo').innerHTML = listo ? '' : paso.cuerpo();
   $('#empezar').textContent = listo ? 'Anotar algo' : paso.boton || 'Seguir';
-  $('#inicio-otro').hidden = !listo;
-  $('#inicio-otro').textContent = 'Subir un resumen del banco';
+  $('#inicio-otro').hidden = !listo && !obMama;
+  $('#inicio-otro').textContent = obMama ? 'Armar el mío' : 'Subir un resumen del banco';
 }
 function irA(paso) {
   obPaso = Math.max(0, Math.min(PASOS.length - 1, paso));
@@ -1606,6 +1615,7 @@ async function empezar(name) {
   const answers = name === 'general' ? respuestasFinales() : undefined;
   if (await commit((next) => Cuaderno.start(next, name, answers))) {
     obListo = name === 'general';
+    obMama = false;
     resetEntry();
     renderInicio();
     showTab('cuaderno');
@@ -1618,7 +1628,11 @@ async function inicioClick(s) {
   else if (s.casa) respuestas.casa = respuestas.casa === s.casa ? '' : s.casa;
   else if (s.mensual) respuestas.mensuales = toggle(respuestas.mensuales, s.mensual);
   else if (s.diario) respuestas.diario = toggle(respuestas.diario, s.diario);
-  else if (s.ob === 'atras') return irA(obPaso - 1);
+  else if (s.ob === 'seguir' && obMama) return empezar('mama');
+  else if (s.ob === 'otro' && obMama) {
+    obMama = false;
+    return irA(0);
+  } else if (s.ob === 'atras') return irA(obPaso - 1);
   else if (s.ob === 'saltar') return empezar('general');
   else if (s.ob === 'seguir' && obListo) {
     obListo = false;
@@ -1639,16 +1653,6 @@ $('#inicio-cuerpo').addEventListener('input', (e) => {
   const c = e.target.dataset.monto;
   if (c) montosTexto[c] = e.target.value;
 });
-let toques = [];
-$('#inicio-titulo').addEventListener('click', () => {
-  if (obListo) return;
-  const now = Date.now();
-  toques = [...toques.filter((t) => now - t < 1500), now];
-  if (toques.length >= 3 && !busy) {
-    toques = [];
-    empezar('mama');
-  }
-});
 async function init() {
   resetEntry();
   showTab();
@@ -1656,9 +1660,7 @@ async function init() {
   try {
     db = await Cuaderno.openStore();
     state = await Cuaderno.transact(db, notebook, undefined, (existing) => existing || seed());
-    if (Cuaderno.fresh(book()) && location.hash === '#mama') {
-      await empezar('mama');
-    }
+    obMama = Cuaderno.fresh(book()) && location.hash === '#mama';
     renderInicio();
     resetEntry();
     showTab();

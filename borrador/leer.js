@@ -50,6 +50,7 @@
     indep: ['Trabajo por mi cuenta', 'freelance', 1],
     jub: ['Jubilación o pensión', 'jubilacion,jubilaciones,pension,anses', 1],
     alqin: ['Alquiler que cobro', '', 1],
+    ayuda: ['Plata que me pasan', 'beca,mesada', 1],
     net: [
       'Internet y celular',
       'internet,celular,telefono,fibertel,telecentro,movistar,personal flow,cablevision',

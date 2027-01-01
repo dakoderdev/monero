@@ -57,6 +57,7 @@ const Cuaderno = (() => {
     ['pacientes', 'Atiendo pacientes', ['part', 'os']],
     ['alquileres', 'Alquileres que cobro', ['alqin']],
     ['jubilacion', 'Jubilación o pensión', ['jub']],
+    ['ayuda', 'Me pasan plata: familia, beca o ayuda', ['ayuda']],
   ];
   const CASA = [
     ['alquilo', 'Alquilo', ['alq']],
@@ -118,6 +119,7 @@ const Cuaderno = (() => {
     'indep',
     'jub',
     'alqin',
+    'ayuda',
     'sup',
     'deliv',
     'trans',
@@ -142,7 +144,6 @@ const Cuaderno = (() => {
     ];
     for (const c of chosen)
       if (!Object.hasOwn(Leer.C, c) || SOLO_MAMA.includes(c)) throw Error('Ese rubro no existe.');
-    if (!ingresos.length) chosen.push('facu');
     const categories = Object.keys(Leer.C).filter((c) => chosen.includes(c) || SIEMPRE.includes(c));
     const monthly = ['facu', 'jub', 'alqin', ...mensuales, ...(casa === 'alquilo' ? ['alq'] : [])];
     const fijos = [...new Set(monthly)].filter((c) => categories.includes(c));
