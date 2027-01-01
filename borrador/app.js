@@ -1431,7 +1431,7 @@ function opcion(attr, value, text, pressed) {
 function respuestasFinales() {
   const montos = {};
   for (const [c, text] of Object.entries(montosTexto)) {
-    const v = money(text);
+    const v = typedAmount(text);
     if (v > 0) montos[c] = Cuaderno.cents(v);
   }
   const mensuales = respuestas.mensuales.filter((c) => mensualesOfrecidos().includes(c));

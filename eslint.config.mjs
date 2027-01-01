@@ -5,7 +5,16 @@ import { moneroPlugin } from './scripts/no-comments.mjs';
 const globalsSharedBetweenScriptsBySourceFile = {
   'calendario.js': ['Calendario'],
   'leer.js': ['Leer'],
-  'extracto.js': ['table', 'xlsx', 'pdf', 'money', 'movements', 'tarjeta', 'movimientosTarjeta'],
+  'extracto.js': [
+    'table',
+    'xlsx',
+    'pdf',
+    'money',
+    'typedAmount',
+    'movements',
+    'tarjeta',
+    'movimientosTarjeta',
+  ],
   'importe.js': [
     'DOT',
     'ponerTotal',

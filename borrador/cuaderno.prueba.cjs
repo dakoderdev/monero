@@ -6,11 +6,11 @@ const vm = require('node:vm');
 const Leer = require('./leer');
 const Calendario = require('./calendario');
 const read = (file) => fs.readFileSync(path.join(__dirname, file), 'utf8');
-const { Cuaderno, table, movements, tarjeta, movimientosTarjeta } = vm.runInNewContext(
+const { Cuaderno, table, movements, tarjeta, movimientosTarjeta, typedAmount } = vm.runInNewContext(
   read('cuaderno.js') +
     '\n' +
     read('extracto.js') +
-    '\n({Cuaderno,table,movements,tarjeta,movimientosTarjeta})',
+    '\n({Cuaderno,table,movements,tarjeta,movimientosTarjeta,typedAmount})',
   { crypto: require('node:crypto').webcrypto, Leer, Calendario },
 );
 const sample = movements(table(read('extracto-ejemplo.csv')), '2026-07-16');
@@ -447,4 +447,15 @@ test("an additional card is only filed as the children's in Mum's setup", () => 
   assert.equal(Cuaderno.guess(mama, supermarketOnExtraCard), 'hijo');
   assert.equal(Cuaderno.guess(general, supermarketOnExtraCard), 'sup');
   assert.equal(Cuaderno.guess(generalWithChildren, supermarketOnExtraCard), 'sup');
+});
+
+test('an amount typed with a word for thousands is read in thousands', () => {
+  assert.equal(typedAmount('50 mil'), 50000);
+  assert.equal(typedAmount('50mil'), 50000);
+  assert.equal(typedAmount('120 lucas'), 120000);
+  assert.equal(typedAmount('45k'), 45000);
+  assert.equal(Cuaderno.cents(typedAmount('2,3 mil')), 230000);
+  assert.equal(typedAmount('$ 50.000'), 50000);
+  assert.equal(typedAmount('35.50'), 35.5);
+  assert.ok(Number.isNaN(typedAmount('mil')));
 });

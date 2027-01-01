@@ -121,6 +121,11 @@ const money = (v) => {
   const int = (dec ? t.slice(0, dec.index) : t).replace(/\D/g, '');
   return (neg ? -1 : 1) * +(int + (dec ? '.' + dec[1] : ''));
 };
+const AMOUNT_WITH_THOUSANDS_WORD = /^\s*\$?\s*([\d.,]+)\s*(mil|k|lucas?)\s*$/i;
+const typedAmount = (text) => {
+  const withThousandsWord = String(text).match(AMOUNT_WITH_THOUSANDS_WORD);
+  return withThousandsWord ? money(withThousandsWord[1]) * 1000 : money(text);
+};
 function statementDay(value, reference) {
   if (typeof value === 'number')
     return value >= 1 && value <= 2958465
