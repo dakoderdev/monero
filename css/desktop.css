@@ -25,6 +25,7 @@
   }
   #tabs::before {
     content: 'monero';
+    content: 'monero' / '';
     margin: 0 12px 24px;
     font-size: 22px;
     line-height: 28px;
@@ -63,17 +64,23 @@
     column-gap: 56px;
     align-items: start;
   }
+  #cuaderno > * {
+    grid-column: 2;
+  }
   .columna-del-mes {
     position: sticky;
     top: 40px;
-    max-height: calc(100vh - 80px);
-    margin: -4px;
-    padding: 4px 4px 24px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
+    grid-column: 1;
+    grid-row: 1 / span 3;
   }
-  .columna-del-mes .pend h2 {
+  #cuaderno > .pend:not(:empty) ~ #list > h3:first-child {
+    margin-top: 48px;
+  }
+  #cuaderno > .pend > :first-child,
+  #cuaderno > .pend h2:first-child {
+    margin-top: 0;
+  }
+  #cuaderno > #pend:not(:empty) + #mensuales:not(:empty) {
     margin-top: 32px;
   }
   .cabeza {
