@@ -152,7 +152,7 @@ function encender(caja) {
     if (!debe) pintar(antes);
   }
   function armar() {
-    const svg = caja.querySelector('svg');
+    const svg = caja.querySelector(':scope > svg');
     if (!svg || !caja.clientWidth) return;
     const marco = caja.getBoundingClientRect(),
       numero = svg.getBoundingClientRect(),
@@ -207,7 +207,8 @@ function ponerTotal(caja, html) {
     caja.textContent = '';
     lienzo = encender(caja);
   }
-  caja.querySelector('svg')?.remove();
+  for (const importeAnterior of caja.querySelectorAll(':scope > :not(canvas)'))
+    importeAnterior.remove();
   caja.insertAdjacentHTML('beforeend', html);
   lienzo.armar();
 }
