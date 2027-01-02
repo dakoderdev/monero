@@ -253,13 +253,11 @@ let paso = 1,
   lista = false,
   mensual = null;
 const nuevo = $('#nuevo');
-const largo = (text) =>
-  [...text].reduce((n, c) => n + (c === '.' ? 0.2 : c === ',' ? 0.3 : 0.6), 0);
 function renderAmount() {
   const input = nuevo.importe,
     arrow = $('#flecha'),
     income = elegido && isIncome(elegido),
-    wide = largo(input.value || '0') + 0.1;
+    wide = anchoDeImporte(input.value || '0') + 0.1;
   input.style.width = wide + 'em';
   arrow.textContent = elegido ? (income ? '↑' : '↓') : '';
   arrow.className = income ? 'in' : 'out';
@@ -597,6 +595,7 @@ function showTab(name = tab) {
   const asking = inicio || !!review || !!$('#dolar');
   for (const id of ['cuaderno', 'anotar']) $('#' + id).hidden = asking || tab !== id;
   $('#grafico').hidden = asking || tab !== 'resumen';
+  $('#ajustes').hidden = asking || tab !== 'ajustes';
   $('#tabs').hidden = asking;
   document.body.classList.toggle('cuaderno', tab === 'cuaderno' && !asking);
   const negro = inicio ? !$('#portada').hidden : !asking && tab === 'cuaderno';
@@ -623,7 +622,7 @@ function draw() {
   const practice = income.filter((e) => practiceCategories().includes(e.category));
   const net = sum(income) - sum(expenses);
   chart();
-  ponerTotal($('#total'), dots(moneyText(Math.abs(net)), net ? net < 0 : null, 58));
+  ponerTotal($('#total'), importeGrande(moneyText(Math.abs(net)), net ? net < 0 : null, 58));
   $('#in').textContent = moneyText(sum(income));
   $('#out').textContent = moneyText(sum(expenses));
   $('#list').innerHTML =
@@ -876,9 +875,7 @@ function card(left, who, when, amount, income, body) {
     '</b> ' +
     esc(when) +
     '</p>' +
-    dots(moneyText(amount), !income)
-      .replace('<svg ', '<svg class="monto" ')
-      .replace(/aria-label="\S+ /, 'aria-label="' + (income ? 'Entró ' : 'Salió ')) +
+    importeDePregunta(moneyText(amount), income) +
     body +
     '</div>'
   );
@@ -1542,6 +1539,7 @@ document.addEventListener('click', async (event) => {
     nuevo.importe.focus({ preventScroll: true });
     return;
   }
+  renderAmount();
   draw();
 });
 $('#file').onchange = (e) => {
@@ -1566,7 +1564,7 @@ let obPaso = 0,
   respuestas = structuredClone(Cuaderno.RESPUESTAS),
   montosTexto = {},
   montosDigitosAntes = {};
-const PREGUNTAS = 4;
+const PREGUNTAS = 5;
 const toggle = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
 const mensualesOfrecidos = () =>
   Cuaderno.MENSUALES.filter((c) => c !== 'alq' || respuestas.casa === 'alquilo');
@@ -1597,7 +1595,7 @@ const PASOS = [
   {
     titulo: '¡Bienvenido a Monero!',
     texto:
-      'Monero es un cuaderno para anotar lo que entra y lo que sale, y ver el mes de un vistazo. Te hago cuatro preguntas para armarlo a tu medida. Todo queda guardado en este dispositivo.',
+      'Monero es un cuaderno para anotar lo que entra y lo que sale, y ver el mes de un vistazo. Te hago cinco preguntas para armarlo a tu medida. Todo queda guardado en este dispositivo.',
     boton: 'Empezar',
     cuerpo: () => '',
   },
@@ -1656,6 +1654,7 @@ const PASOS = [
       ).join('') +
       '</div>',
   },
+  PASO_DE_LETRA,
   {
     titulo: 'Así queda tu cuaderno',
     texto: 'Si algo no va, volvé atrás y cambialo.',
@@ -1709,6 +1708,7 @@ const PASO_MAMA = {
 function renderInicio() {
   const listo = obListo;
   const paso = obMama ? PASO_MAMA : PASOS[obPaso];
+  festejo.mostrar(listo);
   $('#portada').hidden = listo || (!obMama && obPaso > 0);
   $('#inicio-atras').hidden = listo || obMama || obPaso === 0;
   $('#inicio-saltar').hidden = listo || obMama || obPaso > PREGUNTAS;
@@ -1716,13 +1716,11 @@ function renderInicio() {
   $('#inicio-cuenta').textContent = 'Pregunta ' + obPaso + ' de ' + PREGUNTAS;
   $('.barra span').style.setProperty('--avance', (obPaso / PREGUNTAS) * 100 + '%');
   $('#inicio-titulo').textContent = listo ? 'Tu cuaderno está listo' : paso.titulo;
-  $('#inicio-texto').textContent = listo
-    ? 'Empezá anotando algo de hoy, o subí el resumen de tu banco y lo ordeno yo.'
-    : paso.texto;
+  $('#inicio-texto').textContent = listo ? COMO_EMPEZAR : paso.texto;
   $('#inicio-cuerpo').innerHTML = listo ? '' : paso.cuerpo();
-  $('#empezar').textContent = listo ? 'Anotar algo' : paso.boton || 'Seguir';
+  $('#empezar').innerHTML = listo ? SUBIR_RESUMEN : paso.boton || 'Seguir';
   $('#inicio-otro').hidden = !listo && !obMama;
-  $('#inicio-otro').textContent = obMama ? 'Armar el mío' : 'Subir un resumen del banco';
+  $('#inicio-otro').innerHTML = obMama ? 'Armar el mío' : ANOTAR_ALGO;
 }
 function irA(paso) {
   obPaso = Math.max(0, Math.min(PASOS.length - 1, paso));
@@ -1733,7 +1731,7 @@ function irA(paso) {
 }
 let subiendo = false;
 async function subirHoja() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return irA(1);
+  if (Ajustes.calma.matches) return irA(1);
   const inicio = $('#inicio'),
     portada = $('#portada'),
     hoja = $('#inicio .hoja'),
@@ -1792,12 +1790,12 @@ async function inicioClick(s) {
   else if (s.ob === 'saltar') return empezar('general');
   else if (s.ob === 'seguir' && obListo) {
     obListo = false;
-    showTab('anotar');
+    showTab('cuaderno');
+    $('#file').click();
     return;
   } else if (s.ob === 'otro' && obListo) {
     obListo = false;
-    showTab('cuaderno');
-    $('#file').click();
+    showTab('anotar');
     return;
   } else if (s.ob === 'seguir' && obPaso === 0) return subirHoja();
   else if (s.ob === 'seguir')

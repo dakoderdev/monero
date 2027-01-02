@@ -3,6 +3,7 @@ import globals from 'globals';
 import { moneroPlugin } from './scripts/no-comments.mjs';
 
 const globalsSharedBetweenScriptsBySourceFile = {
+  'ajustes.js': ['Ajustes'],
   'calendario.js': ['Calendario'],
   'leer.js': ['Leer'],
   'extracto.js': ['table', 'xlsx', 'pdf', 'money', 'movements', 'tarjeta', 'movimientosTarjeta'],
@@ -10,6 +11,7 @@ const globalsSharedBetweenScriptsBySourceFile = {
     'DOT',
     'ponerTotal',
     'dots',
+    'cifraComun',
     'braille',
     'luzEn',
     'grano',
@@ -19,9 +21,11 @@ const globalsSharedBetweenScriptsBySourceFile = {
     'LUZ_MINIMA_AL_RESPIRAR',
     'formatAmountAsTyped',
   ],
-  'trama.js': ['barras'],
+  'trama.js': ['barras', 'hoja'],
   'portada.js': ['portada'],
   'cuaderno.js': ['Cuaderno'],
+  'vista-de-ajustes.js': ['anchoDeImporte', 'importeGrande', 'importeDePregunta', 'PASO_DE_LETRA'],
+  'festejo.js': ['festejo', 'COMO_EMPEZAR', 'SUBIR_RESUMEN', 'ANOTAR_ALGO'],
   'vendor/pdfjs': ['pdfjsLib'],
 };
 

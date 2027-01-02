@@ -239,7 +239,7 @@ function portada(lienzo) {
     lienzo.parentElement.classList.add('sin-dibujo');
     return;
   }
-  const calma = matchMedia('(prefers-reduced-motion: reduce)'),
+  const calma = Ajustes.calma,
     limitar = (v) => Math.min(1, Math.max(0, v)),
     suave = (t) => t * t * (3 - 2 * t),
     empuje = (t) => (t > 0 ? Math.exp(-2.4 * t) * Math.sin(4.6 * t) : 0),

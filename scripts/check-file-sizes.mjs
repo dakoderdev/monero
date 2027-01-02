@@ -4,7 +4,7 @@ import { repoRoot, sourceFiles } from './source-files.mjs';
 
 const maxLinesByExtension = { '.html': 300, '.css': 300, '.js': 700, '.cjs': 700, '.mjs': 700 };
 
-const oversizedFilesThatMayOnlyShrink = { 'js/app.js': 1839 };
+const oversizedFilesThatMayOnlyShrink = { 'js/app.js': 1837 };
 
 function countLines(file) {
   const text = fs.readFileSync(path.join(repoRoot, file), 'utf8');

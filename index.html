@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="css/categories.css" />
     <link rel="stylesheet" href="css/chart.css" />
     <link rel="stylesheet" href="css/layout.css" />
+    <link rel="stylesheet" href="css/settings.css" />
   </head>
   <body>
     <main>
@@ -31,6 +32,7 @@
           </button>
           <button type="button" id="inicio-saltar" data-ob="saltar">Saltar</button>
         </div>
+        <canvas id="festejo" aria-hidden="true" hidden></canvas>
         <div class="hoja">
           <div id="inicio-avance">
             <p id="inicio-cuenta"></p>
@@ -152,6 +154,16 @@
         <div id="r-consultorio"></div>
         <div id="r-detalle"></div>
       </section>
+      <section id="ajustes" aria-labelledby="ajustes-titulo" hidden>
+        <h1 id="ajustes-titulo">Ajustes</h1>
+        <h2>Cómo se ven los números</h2>
+        <div id="ajustes-letras"></div>
+        <h2>Movimiento</h2>
+        <label class="interruptor"
+          ><span><b>Menos movimiento</b><small id="movimiento-nota"></small></span
+          ><input type="checkbox" role="switch" id="menos-movimiento"
+        /></label>
+      </section>
       <div id="rev"></div>
     </main>
     <nav id="tabs" aria-label="Secciones">
@@ -166,9 +178,16 @@
         >Anotar</button
       ><button type="button" data-tab="resumen">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11" /></svg
-        >Resumen
+        >Resumen</button
+      ><button type="button" data-tab="ajustes">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+          <circle cx="16" cy="7" r="2" />
+          <circle cx="10" cy="17" r="2" /></svg
+        >Ajustes
       </button>
     </nav>
+    <script src="js/ajustes.js"></script>
     <script src="js/calendario.js"></script>
     <script src="js/leer.js"></script>
     <script src="js/extracto.js"></script>
@@ -176,6 +195,8 @@
     <script src="js/trama.js"></script>
     <script src="js/portada.js"></script>
     <script src="js/cuaderno.js"></script>
+    <script src="js/vista-de-ajustes.js"></script>
+    <script src="js/festejo.js"></script>
     <script src="js/app.js"></script>
   </body>
 </html>
