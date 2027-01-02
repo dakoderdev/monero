@@ -1,12 +1,12 @@
 {
   "name": "monero",
   "private": true,
-  "description": "Cuaderno de plata: la app vive en borrador/",
+  "description": "Cuaderno de plata",
   "scripts": {
-    "lint": "eslint . && node scripts/check-html-comments.mjs",
+    "lint": "eslint . && node scripts/check-html-css-comments.mjs && node scripts/check-file-sizes.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test borrador/cuaderno.prueba.cjs && node borrador/leer.prueba.cjs",
+    "test": "node --test tests/cuaderno.prueba.cjs && node tests/leer.prueba.cjs",
     "check": "npm run lint && npm run format:check && npm test"
   },
   "devDependencies": {

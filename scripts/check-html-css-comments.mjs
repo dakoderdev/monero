@@ -2,8 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Linter } from 'eslint';
 import { isAllowedComment, moneroPlugin } from './no-comments.mjs';
-
-const htmlFiles = ['index.html', 'borrador/index.html'];
+import { repoRoot, sourceFiles } from './source-files.mjs';
 
 const inlineScriptLinter = new Linter();
 const inlineScriptConfig = [
@@ -71,15 +70,25 @@ function findProblems(html) {
   return problems.sort((a, b) => a.line - b.line);
 }
 
-const repoRoot = path.resolve(import.meta.dirname, '..');
+function findCssFileProblems(css) {
+  return findCssComments(css, 0, css)
+    .filter(
+      ({ text }, index) =>
+        !isAllowedComment(text, { isFirstComment: index === 0, isTestFile: false }),
+    )
+    .map(({ line }) => ({ line, kind: 'CSS comment' }));
+}
+
 let problemCount = 0;
-for (const file of htmlFiles) {
-  for (const { line, kind } of findProblems(fs.readFileSync(path.join(repoRoot, file), 'utf8'))) {
+for (const file of sourceFiles(['.html', '.css'])) {
+  const text = fs.readFileSync(path.join(repoRoot, file), 'utf8');
+  const problems = file.endsWith('.css') ? findCssFileProblems(text) : findProblems(text);
+  for (const { line, kind } of problems) {
     console.error(`${file}:${line}  ${kind}: rename or simplify instead (see AGENTS.md)`);
     problemCount++;
   }
 }
 if (problemCount) {
-  console.error(`\n${problemCount} comment(s) found in HTML.`);
+  console.error(`\n${problemCount} comment(s) found in HTML or CSS.`);
   process.exit(1);
 }

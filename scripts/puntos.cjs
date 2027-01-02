@@ -2,7 +2,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   vm = require('node:vm');
 const at = (f) => path.join(__dirname, f);
-const DOT = vm.runInNewContext(fs.readFileSync(at('importe.js'), 'utf8') + '\nDOT');
+const DOT = vm.runInNewContext(fs.readFileSync(at('../js/importe.js'), 'utf8') + '\nDOT');
 const PASO = 100,
   RADIO = 48,
   UPM = 1000;
@@ -193,5 +193,5 @@ const head = tags
   .slice(0, tags.indexOf('head'))
   .reduce((o, t) => o + pad(tables[t]).length, 12 + 16 * k);
 font.writeUInt32BE((0xb1b0afba - sumOf(font)) >>> 0, head + 8);
-fs.writeFileSync(at('puntos.ttf'), font);
+fs.writeFileSync(at('../fonts/puntos.ttf'), font);
 console.log('puntos.ttf', font.length, 'bytes, OS/2', tables['OS/2'].length);
