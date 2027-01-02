@@ -1127,23 +1127,63 @@
         color: #fff;
         font-weight: 500;
       }
-      .editar-rubros,
-      #rubros-propios .agregar,
-      #rubros-propios [data-listo-rubros] {
+      .editar-rubros {
         min-height: 44px;
         margin-top: 12px;
         text-decoration: underline;
         text-underline-offset: 3px;
       }
+      html:has(#rubros-propios:not([hidden])) {
+        scroll-padding-bottom: calc(160px + env(safe-area-inset-bottom));
+      }
       #rubros-propios h2 {
-        margin-bottom: 8px;
+        margin-bottom: 4px;
+        font-size: 28px;
+        line-height: 32px;
+      }
+      #rubros-propios h2:focus {
+        outline: none;
       }
       #rubros-propios .ayuda {
         color: #4d524f;
       }
+      #rubros-propios .sentido {
+        margin: 32px 0 0;
+      }
+      #rubros-propios .grupo {
+        padding: 0 0 16px;
+      }
+      .titulo-grupo {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 15px;
+        color: #4d524f;
+      }
+      .titulo-grupo button {
+        width: 44px;
+        height: 44px;
+        margin-right: -12px;
+        border-radius: 999px;
+        color: #0d0f0e;
+      }
+      .titulo-grupo button:hover {
+        background: #cddfd7;
+      }
+      .titulo-grupo svg {
+        display: block;
+        width: 20px;
+        height: 20px;
+        margin: auto;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+      }
       .rubro-propio {
         display: flex;
-        gap: 8px;
+        align-items: center;
+        gap: 12px;
         margin-bottom: 8px;
       }
       .rubro-propio input {
@@ -1154,26 +1194,52 @@
         background: #cddfd7;
         cursor: text;
       }
+      .rubro-propio input::placeholder {
+        color: #4d524f;
+        opacity: 1;
+      }
       .rubro-propio button {
-        min-width: 96px;
-        min-height: 48px;
-        padding: 0 12px;
-        border-radius: 999px;
-        background: #cddfd7;
+        min-width: 64px;
+        min-height: 44px;
+        font-size: 15px;
+        text-align: right;
+        color: #4d524f;
+      }
+      .rubro-propio button:hover {
+        color: #0d0f0e;
       }
       .rubro-propio.oculto input {
-        background: transparent;
-        color: #4d524f;
-        text-decoration: line-through;
+        background: none;
+        box-shadow: inset 0 0 0 1px #cddfd7;
+        color: #5f6662;
       }
-      .rubro-propio [type='submit'] {
+      .rubro-propio.oculto button {
+        color: #0d0f0e;
+      }
+      .rubro-propio [type='submit'],
+      .rubro-propio [type='submit']:hover {
+        padding: 0 16px;
+        border-radius: 999px;
+        background: #0d0f0e;
+        color: #fff;
+        font-weight: 500;
+        text-align: center;
+      }
+      #rubros-propios [data-listo-rubros] {
+        position: sticky;
+        z-index: 1;
+        bottom: calc(88px + env(safe-area-inset-bottom));
+        display: block;
+        width: 100%;
+        min-height: 56px;
+        margin-top: 24px;
+        border-radius: 999px;
         background: #0d0f0e;
         color: #fff;
         font-weight: 500;
       }
-      #rubros-propios [data-listo-rubros] {
-        display: block;
-        margin-top: 24px;
+      #rubros-propios [data-listo-rubros]:hover {
+        background: #2c302e;
       }
       #grafico h2 {
         margin: 40px 0 12px;

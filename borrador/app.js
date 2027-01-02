@@ -199,7 +199,7 @@ function grouped(list, chip) {
       ]).filter((g) => g[1].length);
       return groups.length
         ? '<p class="sentido ' +
-            (income ? 'in">Ingreso' : 'out">Egreso') +
+            (income ? 'in">Lo que entra' : 'out">Lo que sale') +
             '</p>' +
             groups
               .map(
@@ -1200,6 +1200,7 @@ $('#reparto').onsubmit = async (event) => {
 };
 let editingCategories = false,
   addingTo = null;
+const plus = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const editor = $('#rubros-propios');
 function hideCategoryEditor() {
   editingCategories = false;
@@ -1244,19 +1245,21 @@ function groupEditor(name, editable) {
   return (
     '<div class="grupo" role="group" aria-label="' +
     groupName(name) +
-    '"><span>' +
+    '"><div class="titulo-grupo"><span>' +
     groupName(name) +
-    '</span>' +
+    '</span><button type="button" data-agregar="' +
+    esc(name) +
+    '" aria-label="Agregar rubro en ' +
+    groupName(name) +
+    '">' +
+    plus +
+    '</button></div>' +
     inGroup.map(categoryRow).join('') +
     (addingTo === name
       ? '<div class="rubro-propio"><input data-nombre-nuevo maxlength="40" placeholder="Nombre del rubro" aria-label="Nombre del rubro nuevo en ' +
         groupName(name) +
         '"><button type="submit">Agregar</button></div>'
-      : '<button type="button" class="agregar" data-agregar="' +
-        esc(name) +
-        '">Agregar rubro en ' +
-        groupName(name) +
-        '</button>') +
+      : '') +
     '</div>'
   );
 }
@@ -1270,7 +1273,7 @@ function renderCategoryEditor() {
       .map((name) => groupEditor(name, editable))
       .join('');
   editor.innerHTML =
-    '<h2 tabindex="-1">Tus rubros</h2><p class="ayuda">Tocá un nombre para cambiarlo. Si ocultás un rubro, deja de aparecer al anotar, pero lo que ya anotaste sigue en el cuaderno y en los totales.</p>' +
+    '<h2 tabindex="-1">Tus rubros</h2><p class="ayuda">Tocá un nombre para cambiarlo</p>' +
     side(true) +
     side(false) +
     '<button type="button" data-listo-rubros>Listo</button>';
@@ -1291,7 +1294,7 @@ editor.addEventListener('change', async (event) => {
 editor.onsubmit = async (event) => {
   event.preventDefault();
   const input = editor.querySelector('[data-nombre-nuevo]');
-  if (!input || document.activeElement !== input) {
+  if (!input || document.activeElement?.dataset.renombrar) {
     document.activeElement?.blur();
     return;
   }
@@ -1324,6 +1327,10 @@ editor.addEventListener('keydown', (event) => {
 });
 async function categoryEditorClick(s) {
   if (s.agregar) {
+    if (addingTo === s.agregar) {
+      editor.querySelector('[data-nombre-nuevo]').focus();
+      return;
+    }
     addingTo = s.agregar;
     renderCategoryEditor();
     editor.querySelector('[data-nombre-nuevo]').focus();
@@ -1334,7 +1341,12 @@ async function categoryEditorClick(s) {
     if (await commit((data) => Cuaderno.hideCategory(data, s.ocultar, hide))) {
       renderCategoryEditor();
       renderEntry();
-      hint((hide ? 'Ocultaste ' : 'Volviste a mostrar ') + catName(s.ocultar), true);
+      hint(
+        hide
+          ? 'Ocultaste ' + catName(s.ocultar) + '. Lo que ya anotaste sigue en tu cuaderno.'
+          : 'Volviste a mostrar ' + catName(s.ocultar),
+        true,
+      );
       editor.querySelector('[data-ocultar="' + s.ocultar + '"]')?.focus();
     }
     return;
@@ -1348,8 +1360,10 @@ async function categoryEditorClick(s) {
 }
 document.addEventListener('click', async (event) => {
   const b = event.target.closest('button');
-  if (!b || busy || !state) return;
+  if (!b || !state) return;
   const s = b.dataset;
+  const closesEditor = s.listoRubros !== undefined;
+  if (busy && !closesEditor) return;
   if (b.closest('#inicio')) {
     await inicioClick({ ...s });
     return;
