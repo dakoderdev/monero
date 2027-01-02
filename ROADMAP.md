@@ -16,7 +16,7 @@ How this file works:
   - Done when: starting from scratch gives a short, general list of categories with nothing specific to Mum (no consultorio, facultad, CISI or rent to the children). and personalized if the user added those
   - Done when: someone who already has saved entries goes straight to their notebook, never sees the onboarding, and loses nothing.
 
-- [ ] **Your own categories.** People can add a category of their own, rename one, or hide one they never use, for income or for spending.
+- [x] **Your own categories.** People can add a category of their own, rename one, or hide one they never use, for income or for spending.
   - Done when: a new category can be added to a group and picked when writing down an entry.
   - Done when: renaming a category shows the new name everywhere, past entries included.
   - Done when: a hidden category no longer appears when writing an entry, but its past entries still show and still count in totals.

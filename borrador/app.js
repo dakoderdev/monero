@@ -14,12 +14,15 @@ const fmt = (date, options) =>
   new Date(date).toLocaleDateString('es-AR', { ...options, timeZone: 'UTC' });
 const dateText = (date) => fmt(date, { day: 'numeric', month: 'short', year: 'numeric' });
 const custom = (c) => c === 'otro' || c === 'otroin';
-const catName = (c) => (state && Cuaderno.setup(book()).names[c]) || C[c][0];
+const rubro = (c) => (state ? Cuaderno.category(book(), c) : C[c]);
+const isIncome = (c) => !!rubro(c)?.[2];
+const catName = (c) => (state ? Cuaderno.categoryName(book(), c) : C[c][0]);
 const groupName = (g) => (state && Cuaderno.setup(book()).groups[g]) || g;
 const isMumsSetup = () => !!state && Cuaderno.setup(book()) === Cuaderno.MAMA;
 const MUMS_PRACTICE = ['part', 'os'];
 const practiceCategories = () => (isMumsSetup() ? MUMS_PRACTICE : []);
-const inUse = (c) => !state || Cuaderno.setup(book()).categories.includes(c);
+const inUse = (c) => !state || Cuaderno.visibleCategories(book()).includes(c);
+const allCategories = () => (state ? Cuaderno.categoryIds(book()) : Object.keys(C));
 const categoryName = (e) => (custom(e.category) && e.label ? e.label : catName(e.category));
 const billName = (b) => b.name || categoryName(b);
 const sum = (entries) => entries.reduce((total, e) => total + e.amount, 0);
@@ -184,29 +187,19 @@ function opener(k, text) {
     '</button>'
   );
 }
-const GRUPOS = [
-  ['Consultorio', ['part', 'os']],
-  ['Otros trabajos', ['facu', 'indep', 'jub', 'alqin', 'ayuda', 'horas', 'otroin']],
-  ['Casa', ['alq', 'exp', 'luz', 'agua', 'gas', 'net', 'inmo', 'seg', 'mueb']],
-  ['Comida', ['sup', 'verd', 'deliv', 'shab']],
-  ['Transporte', ['trans']],
-  ['Hijos y regalos', ['hijo', 'hijosalq', 'masc', 'reg']],
-  ['Personal', ['salud', 'prep', 'ropa', 'educ', 'sus']],
-  ['Salidas y viajes', ['sal', 'vac']],
-  ['Club y comunidad', ['club', 'cisi', 'don']],
-  ['Ahorro y deudas', ['ahorro', 'cuotas']],
-  ['Otros', ['imp', 'efvo', 'otro']],
-];
+const GRUPOS = Cuaderno.GROUPS.map(([name]) => name);
+const members = (name) =>
+  state ? Cuaderno.groupMembers(book(), name) : Cuaderno.GROUPS.find((g) => g[0] === name)[1];
 function grouped(list, chip) {
   return [true, false]
     .map((income) => {
-      const groups = GRUPOS.map(([name, all]) => [
+      const groups = GRUPOS.map((name) => [
         name,
-        all.filter((c) => list.includes(c) && !!C[c][2] === income),
+        members(name).filter((c) => list.includes(c) && isIncome(c) === income),
       ]).filter((g) => g[1].length);
       return groups.length
         ? '<p class="sentido ' +
-            (income ? 'in">Ingreso' : 'out">Egreso') +
+            (income ? 'in">Lo que entra' : 'out">Lo que sale') +
             '</p>' +
             groups
               .map(
@@ -225,10 +218,10 @@ function grouped(list, chip) {
     .join('');
 }
 function chips(k, { income, current, none, bills = [] }) {
-  const list = Object.keys(C).filter(
+  const list = allCategories().filter(
     (c) =>
       (inUse(c) || c === current) &&
-      (income === undefined || !!C[c][2] === income) &&
+      (income === undefined || isIncome(c) === income) &&
       (c !== 'efvo' || c === current),
   );
   const chip = (c, text, bill = '') =>
@@ -265,7 +258,7 @@ const largo = (text) =>
 function renderAmount() {
   const input = nuevo.importe,
     arrow = $('#flecha'),
-    income = elegido && !!C[elegido][2],
+    income = elegido && isIncome(elegido),
     wide = largo(input.value || '0') + 0.1;
   input.style.width = wide + 'em';
   arrow.textContent = elegido ? (income ? '↑' : '↓') : '';
@@ -281,9 +274,15 @@ function missing() {
 }
 function renderSave() {
   const b = $('#nuevo [type=submit]');
-  b.textContent = paso === 1 ? 'Seguir' : 'Guardar ' + (C[elegido][2] ? 'ingreso' : 'egreso');
+  b.textContent = paso === 1 ? 'Seguir' : 'Guardar ' + (isIncome(elegido) ? 'ingreso' : 'egreso');
   b.hidden = paso === 1 && !!missing();
-  $('#up').hidden = paso === 2 || lista || !!elegido || !!nuevo.importe.value;
+  $('#up').hidden =
+    paso === 2 ||
+    lista ||
+    !!elegido ||
+    !!nuevo.importe.value ||
+    !$('#rubros-propios').hidden ||
+    !$('#reparto').hidden;
   document
     .querySelectorAll('[data-dia]')
     .forEach((x) =>
@@ -303,7 +302,7 @@ function renderEntry() {
     '">' +
     esc(x === c && mensual ? mensual.name : text) +
     '</button>';
-  const rapidos = state ? Cuaderno.setup(book()).rapidos : [];
+  const rapidos = state ? Cuaderno.setup(book()).rapidos.filter(inUse) : [];
   const quick = c && !rapidos.includes(c) ? [c, ...rapidos.slice(0, 2)] : rapidos;
   const toggle =
     '<button type="button" class="abre" data-lista aria-expanded="' +
@@ -317,9 +316,10 @@ function renderEntry() {
       toggle +
       '</div><div class="rubros">' +
       grouped(
-        Object.keys(C).filter((x) => x !== 'efvo' && x !== 'imp' && inUse(x)),
+        allCategories().filter((x) => x !== 'efvo' && x !== 'imp' && inUse(x)),
         (x) => button(x),
       ) +
+      '<button type="button" class="editar-rubros" data-editar-rubros>Agregar o cambiar rubros</button>' +
       '</div>'
     : '<div class="rapidos">' +
       quick.map((x) => button(x, x === 'part' && isMumsSetup() ? 'Paciente' : undefined)).join('') +
@@ -392,7 +392,7 @@ nuevo.onsubmit = async (event) => {
         billName: name,
         billId: bill?.id,
         occurrence: bill?.period,
-        kind: C[c][2] ? 'income' : 'expense',
+        kind: isIncome(c) ? 'income' : 'expense',
         monthly: nuevo.mensual.checked,
       }),
     )
@@ -414,7 +414,7 @@ async function choose(k, c, bill) {
     if (
       await commit((data) => {
         const item = data.entries.find((x) => x.id === k.slice(1));
-        if (item.kind === 'transfer' || !C[c] || !!C[c][2] !== (item.kind === 'income'))
+        if (item.kind === 'transfer' || !rubro(c) || isIncome(c) !== (item.kind === 'income'))
           throw Error('Revisá el rubro.');
         item.category = c;
         for (const r of data.rows)
@@ -515,8 +515,8 @@ function strip(part, os) {
     ' 4" aria-hidden="true">' +
     c +
     '</svg><div class="lados">' +
-    side(C.part[0], part) +
-    side(C.os[0], os, true) +
+    side(esc(catName('part')), part) +
+    side(esc(catName('os')), os, true) +
     '</div>'
   );
 }
@@ -558,9 +558,9 @@ function chart() {
     );
   const part = of((e) => e.category === 'part'),
     os = of((e) => e.category === 'os');
-  const spent = GRUPOS.map(([name, all]) => [
+  const spent = GRUPOS.map((name) => [
     name,
-    of((e) => e.kind === 'expense' && all.includes(e.category)),
+    of((e) => e.kind === 'expense' && members(name).includes(e.category)),
   ])
     .filter((p) => p[1])
     .sort((a, b) => b[1] - a[1]);
@@ -718,14 +718,17 @@ const PHRASE = {
   ahorro: 'es ahorro',
   otro: 'es otro gasto',
 };
+const lowerFirst = (text) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (l) => l.toLowerCase());
 const phrase = (c) =>
-  Cuaderno.setup(book()).names[c]
-    ? {
-        facu: 'es el sueldo',
-        part: 'es de una consulta o sesión',
-        club: 'es el club o el gimnasio',
-      }[c] || PHRASE[c]
-    : PHRASE[c];
+  Cuaderno.renamed(book(), c)
+    ? 'es ' + lowerFirst(catName(c))
+    : Cuaderno.setup(book()).names[c]
+      ? {
+          facu: 'es el sueldo',
+          part: 'es de una consulta o sesión',
+          club: 'es el club o el gimnasio',
+        }[c] || PHRASE[c]
+      : PHRASE[c];
 function short(n) {
   const id = n.match(/\d{11}/);
   if (id) return 'Transferencia de …' + id[0].slice(-5, -1);
@@ -818,9 +821,9 @@ const total = (rows) => rows.reduce((n, r) => n + Math.abs(r.signedAmount), 0);
 function answer(k, c, bill) {
   const rows = sameKey(k),
     later = c === 'luego';
-  if (C[c])
+  if (rubro(c))
     for (const r of rows)
-      if (r.unclearDirection) r.signedAmount = Math.abs(r.signedAmount) * (C[c][2] ? 1 : -1);
+      if (r.unclearDirection) r.signedAmount = Math.abs(r.signedAmount) * (isIncome(c) ? 1 : -1);
   for (const r of rows)
     review.decisions.set(
       r.id,
@@ -966,7 +969,7 @@ function renderReview() {
             '" data-c="' +
             c +
             '">Sí, ' +
-            phrase(c) +
+            esc(phrase(c)) +
             '</button><button class="otra" data-abre="' +
             esc(k) +
             '">No, fue otra cosa</button>'
@@ -1125,7 +1128,9 @@ function kids() {
 function renderShares() {
   const total = shares.reduce((n, x) => n + (money(x.amount) || 0), 0);
   $('#reparto').innerHTML =
-    '<h2>Alquiler a los hijos</h2>' +
+    '<h2>' +
+    esc(catName('hijosalq')) +
+    '</h2>' +
     shares
       .map(
         (x, i) =>
@@ -1190,15 +1195,185 @@ $('#reparto').onsubmit = async (event) => {
     showShares(false);
     resetEntry();
     draw();
-    hint('Anotado: Alquiler a los hijos', true);
+    hint('Anotado: ' + catName('hijosalq'), true);
   }
 };
+let editingCategories = false,
+  addingTo = null;
+const plus = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const editor = $('#rubros-propios');
+function hideCategoryEditor() {
+  editingCategories = false;
+  addingTo = null;
+  editor.hidden = true;
+  $('#nuevo').hidden = false;
+}
+function showCategoryEditor() {
+  editingCategories = true;
+  addingTo = null;
+  $('#nuevo').hidden = true;
+  editor.hidden = false;
+  $('#up').hidden = true;
+  renderCategoryEditor();
+  scrollTo(0, 0);
+  editor.querySelector('h2').focus({ preventScroll: true });
+}
+function categoryRow(c) {
+  const isHidden = Cuaderno.hidden(book(), c);
+  return (
+    '<div class="rubro-propio' +
+    (isHidden ? ' oculto' : '') +
+    '"><input data-renombrar="' +
+    c +
+    '" maxlength="40" aria-label="Nombre del rubro ' +
+    esc(catName(c)) +
+    (isHidden ? ', oculto' : '') +
+    '" value="' +
+    esc(catName(c)) +
+    '"><button type="button" data-ocultar="' +
+    c +
+    '" aria-pressed="' +
+    isHidden +
+    '">' +
+    (isHidden ? 'Mostrar' : 'Ocultar') +
+    '</button></div>'
+  );
+}
+function groupEditor(name, editable) {
+  const inGroup = members(name).filter((c) => editable.includes(c));
+  if (!inGroup.length && name === 'Consultorio') return '';
+  return (
+    '<div class="grupo" role="group" aria-label="' +
+    groupName(name) +
+    '"><div class="titulo-grupo"><span>' +
+    groupName(name) +
+    '</span><button type="button" data-agregar="' +
+    esc(name) +
+    '" aria-label="Agregar rubro en ' +
+    groupName(name) +
+    '">' +
+    plus +
+    '</button></div>' +
+    inGroup.map(categoryRow).join('') +
+    (addingTo === name
+      ? '<div class="rubro-propio"><input data-nombre-nuevo maxlength="40" placeholder="Nombre del rubro" aria-label="Nombre del rubro nuevo en ' +
+        groupName(name) +
+        '"><button type="submit">Agregar</button></div>'
+      : '') +
+    '</div>'
+  );
+}
+function renderCategoryEditor() {
+  const editable = Cuaderno.editableCategories(book());
+  const side = (income) =>
+    '<p class="sentido ' +
+    (income ? 'in">Lo que entra' : 'out">Lo que sale') +
+    '</p>' +
+    GRUPOS.filter((name) => Cuaderno.INCOME_GROUPS.includes(name) === income)
+      .map((name) => groupEditor(name, editable))
+      .join('');
+  editor.innerHTML =
+    '<h2 tabindex="-1">Tus rubros</h2><p class="ayuda">Tocá un nombre para cambiarlo</p>' +
+    side(true) +
+    side(false) +
+    '<button type="button" data-listo-rubros>Listo</button>';
+}
+editor.addEventListener('change', async (event) => {
+  const input = event.target,
+    c = input.dataset.renombrar;
+  if (!c) return;
+  const before = catName(c);
+  if (input.value.trim() === before) return;
+  if (await commit((data) => Cuaderno.renameCategory(data, c, input.value))) {
+    input.value = catName(c);
+    input.setAttribute('aria-label', 'Nombre del rubro ' + catName(c));
+    hint('Ahora se llama ' + catName(c), true);
+    renderEntry();
+  } else input.value = before;
+});
+editor.onsubmit = async (event) => {
+  event.preventDefault();
+  const input = editor.querySelector('[data-nombre-nuevo]');
+  if (!input || document.activeElement?.dataset.renombrar) {
+    document.activeElement?.blur();
+    return;
+  }
+  if (!input.value.trim()) {
+    input.focus();
+    return;
+  }
+  const group = addingTo,
+    known = Cuaderno.categoryIds(book());
+  let id;
+  if (await commit((data) => (id = Cuaderno.addCategory(data, group, input.value)))) {
+    addingTo = null;
+    renderCategoryEditor();
+    renderEntry();
+    hint(
+      known.includes(id)
+        ? 'Ya tenías ' + catName(id) + ', volvió a aparecer'
+        : 'Agregado: ' + catName(id),
+      true,
+    );
+    editor.querySelector('[data-agregar="' + group + '"]')?.focus();
+  }
+};
+editor.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || event.target.dataset.nombreNuevo === undefined) return;
+  const group = addingTo;
+  addingTo = null;
+  renderCategoryEditor();
+  editor.querySelector('[data-agregar="' + group + '"]')?.focus();
+});
+async function categoryEditorClick(s) {
+  if (s.agregar) {
+    if (addingTo === s.agregar) {
+      editor.querySelector('[data-nombre-nuevo]').focus();
+      return;
+    }
+    addingTo = s.agregar;
+    renderCategoryEditor();
+    editor.querySelector('[data-nombre-nuevo]').focus();
+    return;
+  }
+  if (s.ocultar) {
+    const hide = !Cuaderno.hidden(book(), s.ocultar);
+    if (await commit((data) => Cuaderno.hideCategory(data, s.ocultar, hide))) {
+      renderCategoryEditor();
+      renderEntry();
+      hint(
+        hide
+          ? 'Ocultaste ' + catName(s.ocultar) + '. Lo que ya anotaste sigue en tu cuaderno.'
+          : 'Volviste a mostrar ' + catName(s.ocultar),
+        true,
+      );
+      editor.querySelector('[data-ocultar="' + s.ocultar + '"]')?.focus();
+    }
+    return;
+  }
+  if (s.listoRubros !== undefined) {
+    hideCategoryEditor();
+    lista = true;
+    renderEntry();
+    $('[data-editar-rubros]')?.focus({ preventScroll: true });
+  }
+}
 document.addEventListener('click', async (event) => {
   const b = event.target.closest('button');
-  if (!b || busy || !state) return;
+  if (!b || !state) return;
   const s = b.dataset;
+  const closesEditor = s.listoRubros !== undefined;
+  if (busy && !closesEditor) return;
   if (b.closest('#inicio')) {
     await inicioClick({ ...s });
+    return;
+  }
+  if (b.closest('#rubros-propios')) {
+    await categoryEditorClick({ ...s });
+    return;
+  }
+  if (s.editarRubros !== undefined) {
+    showCategoryEditor();
     return;
   }
   if (s.masHijo !== undefined) {
@@ -1322,7 +1497,11 @@ document.addEventListener('click', async (event) => {
     startReview(book().rows.filter((r) => r.status === 'pending'));
     return;
   }
-  if (b.id === 'undo' && (await commit(null, true))) hint('Deshecho');
+  if (b.id === 'undo' && (await commit(null, true))) {
+    hint('Deshecho');
+    if (editingCategories) renderCategoryEditor();
+    renderEntry();
+  }
   if (s.delete && (await commit((data) => Cuaderno.remove(data, s.delete)))) hint('Borrado', true);
   if (s.v) view = s.v;
   if (s.v || b.id === 'ant' || b.id === 'sig' || s.group) pick = null;
@@ -1339,6 +1518,7 @@ document.addEventListener('click', async (event) => {
       period = anchor.slice(0, 7);
     showTab('anotar');
     scrollTo(0, 0);
+    hideCategoryEditor();
     resetEntry();
     if (c === 'hijosalq') {
       openShares(bill, period);
