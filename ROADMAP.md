@@ -37,7 +37,7 @@ How this file works:
   - Done when: a group of people can be saved once and picked again the next time, without typing the names again.
   - Done when: Mum's split among her children works as it does today, with the same names.
 
-- [ ] **Settings: easier-to-read font and less motion** (issue #5). A settings section, under the profile once there is one, lets people switch the dotted amount font to the plain Inter font and turn down animations.
+- [x] **Settings: easier-to-read font and less motion** (issue #5). A settings section, under the profile once there is one, lets people switch the dotted amount font to the plain Inter font and turn down animations.
   - Done when: choosing the plain font shows every amount in Inter, and the choice is still there after reloading the app.
   - Done when: turning on reduced motion stops the app's animations, and the app also starts with it on when the device already asks for reduced motion.
   - Done when: onboarding has a short step to pick the font.
