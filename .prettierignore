@@ -3,3 +3,5 @@ package-lock.json
 vendor/
 *.md
 *.csv
+test-results/
+playwright-report/

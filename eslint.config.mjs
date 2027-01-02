@@ -38,7 +38,7 @@ const globalsSharedBetweenScripts = Object.fromEntries(
 const testFiles = ['tests/**/*.prueba.cjs'];
 
 export default [
-  { ignores: ['node_modules/', 'vendor/'] },
+  { ignores: ['node_modules/', 'vendor/', 'test-results/', 'playwright-report/'] },
   js.configs.recommended,
   {
     files: ['js/**/*.js'],
@@ -63,6 +63,10 @@ export default [
   {
     files: ['**/*.cjs'],
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },
+  },
+  {
+    files: ['tests/navegador/**/*.cjs'],
+    languageOptions: { globals: { ...globals.browser, Calendario: 'readonly' } },
   },
   {
     files: ['tests/leer.prueba.cjs'],

@@ -3,7 +3,13 @@ import path from 'node:path';
 
 export const repoRoot = path.resolve(import.meta.dirname, '..');
 
-const skippedFolders = new Set(['.git', 'node_modules', 'vendor']);
+const skippedFolders = new Set([
+  '.git',
+  'node_modules',
+  'vendor',
+  'test-results',
+  'playwright-report',
+]);
 
 export function sourceFiles(extensions, folder = repoRoot) {
   const found = [];
