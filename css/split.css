@@ -1,0 +1,39 @@
+.parte-hijo {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+#reparto input {
+  min-width: 0;
+  height: 52px;
+  padding: 0 16px;
+  background: #cddfd7;
+  cursor: text;
+}
+#reparto [data-k='name'] {
+  flex: 1;
+}
+#reparto [data-k='amount'] {
+  width: 140px;
+  text-align: right;
+}
+#reparto .otro-hijo,
+#reparto [data-cerrar] {
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#reparto .suma {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 12px;
+}
+#reparto [type='submit'] {
+  height: 48px;
+  padding: 0 24px;
+  margin-right: 20px;
+  border-radius: 999px;
+  background: #0d0f0e;
+  color: #fff;
+  font-weight: 500;
+}

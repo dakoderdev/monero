@@ -1,7 +1,5 @@
 node_modules/
 package-lock.json
-borrador/vendor/
-# Borrador viejo: la app no lo usa
-borrador/borrador-1.html
+vendor/
 *.md
 *.csv

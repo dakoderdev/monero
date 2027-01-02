@@ -31,13 +31,13 @@ const globalsSharedBetweenScripts = Object.fromEntries(
     .map((name) => [name, 'readonly']),
 );
 
-const testFiles = ['borrador/**/*.prueba.cjs'];
+const testFiles = ['tests/**/*.prueba.cjs'];
 
 export default [
-  { ignores: ['node_modules/', 'borrador/vendor/'] },
+  { ignores: ['node_modules/', 'vendor/'] },
   js.configs.recommended,
   {
-    files: ['borrador/**/*.js'],
+    files: ['js/**/*.js'],
     languageOptions: {
       sourceType: 'script',
       globals: {
@@ -61,7 +61,7 @@ export default [
     languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },
   },
   {
-    files: ['borrador/leer.prueba.cjs'],
+    files: ['tests/leer.prueba.cjs'],
     rules: { 'no-sparse-arrays': 'off' },
   },
   {

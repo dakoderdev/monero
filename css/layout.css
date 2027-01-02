@@ -1,0 +1,175 @@
+#tabs {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  padding: 4px;
+  border: 1px solid rgb(255 255 255 / 0.7);
+  border-radius: 999px;
+  background: rgb(250 252 251 / 0.72);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.18);
+}
+#tabs button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(104px, 29vw);
+  height: 54px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+}
+#tabs [aria-current] {
+  background: rgb(13 15 14 / 0.09);
+  color: #006b47;
+}
+#tabs svg {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 2px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-transparency: reduce) {
+  #tabs {
+    background: #fafcfb;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+.total,
+.q .monto {
+  --fundido: 18px;
+  mask-image:
+    linear-gradient(
+      to right,
+      transparent,
+      #000 var(--fundido),
+      #000 calc(100% - var(--fundido)),
+      transparent
+    ),
+    linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--fundido),
+      #000 calc(100% - var(--fundido)),
+      transparent
+    );
+  mask-composite: intersect;
+}
+@media (max-width: 520px) {
+  .total {
+    margin-inline: -20px;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--fundido),
+      #000 calc(100% - var(--fundido)),
+      transparent
+    );
+  }
+}
+.cabeza {
+  padding-bottom: 24px;
+  background: #0d0f0e;
+  color: #e8ebe7;
+  box-shadow: 0 0 0 100vmax #0d0f0e;
+  clip-path: inset(
+    -200px calc((100% - var(--ancho-sin-barra-de-desplazamiento, 100vw)) / 2) 0 round 0 0 18px 18px
+  );
+}
+.cabeza .total {
+  --baja: 160px;
+  margin-bottom: calc(12px - var(--baja));
+  padding-bottom: calc(20px + var(--baja));
+  color: #e8ebe7;
+  mask-image:
+    linear-gradient(
+      to right,
+      transparent,
+      #000 var(--fundido),
+      #000 calc(100% - var(--fundido)),
+      transparent
+    ),
+    linear-gradient(to bottom, transparent, #000 var(--fundido));
+}
+@media (max-width: 520px) {
+  .cabeza .total {
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--fundido));
+  }
+}
+.cabeza .total {
+  position: relative;
+}
+.cabeza .total canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.cabeza .total svg {
+  position: relative;
+}
+.cabeza .flecha {
+  fill: #00b368;
+}
+.cabeza .flecha.baja {
+  fill: #ff5a5f;
+}
+.cabeza .io {
+  position: relative;
+  color: #b4bab7;
+}
+.cabeza .io .in {
+  color: #00b368;
+}
+.cabeza .io #out {
+  color: #ff5a5f;
+}
+.cabeza .io svg.in {
+  stroke: #00b368;
+}
+.cabeza .io svg.out {
+  stroke: #ff5a5f;
+}
+.cabeza .seg {
+  background: #232725;
+}
+.cabeza .seg button {
+  color: #b4bab7;
+}
+.cabeza .seg [aria-pressed='true'] {
+  background: #e8ebe7;
+  color: #0d0f0e;
+}
+.cabeza :focus-visible {
+  outline-color: #fff;
+}
+.cabeza .total svg {
+  aspect-ratio: 58 / 7;
+}
+.cabeza .seg {
+  flex: none;
+}
+.cabeza .io {
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 16px;
+  white-space: nowrap;
+  font-size: clamp(13px, 4.1vw, 16px);
+  text-shadow:
+    0 0 4px #0d0f0e,
+    0 0 8px #0d0f0e,
+    0 0 12px #0d0f0e;
+}
+.cuaderno .aviso {
+  background: #303532;
+}

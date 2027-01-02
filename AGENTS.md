@@ -10,10 +10,17 @@ Read `PRODUCT.md` and `ROADMAP.md` first. These rules hold for every change, by 
 - Use plain, common words that anyone understands. No jargon, no abbreviations only one person knows.
 - When unsure, choose what works for a general user.
 
+## Where things live
+
+- `index.html`: the page itself, markup only.
+- `css/`: the styles, one file per part of the app, loaded in the order listed in `index.html`.
+- `js/`: the app's scripts. `tests/`: the Node tests and their sample bank statement. `fonts/`, `vendor/` (pdf.js) and `scripts/` (the checks and the dotted-font generator).
+
 ## Code
 
+- Keep files small so they are quick to read. `npm run lint` fails when an HTML or CSS file goes over 300 lines, a script over 700, or when `index.html` gets a `<style>` block or inline script. `js/app.js` is still over the limit and may only shrink: put new code in a new file under `js/` instead of growing it, and lower its number in `scripts/check-file-sizes.mjs` when it shrinks.
 - No generated or explanatory comments. They go stale, contradict the code and mislead the next agent. Names should explain the code; if something needs explaining, rename it or make it simpler.
-- `npm run lint` enforces this: it fails on any comment in JavaScript (shader code inside template strings included), HTML and CSS. Only lint directives (`eslint-disable…`, `prettier-ignore`) and a license header are allowed. In `*.prueba.cjs` tests a comment may stay only when it names a real bug or edge case and starts with `Bug:` or `Edge case:`.
+- `npm run lint` enforces this: it fails on any comment in JavaScript (shader code inside template strings included), HTML and CSS files. Only lint directives (`eslint-disable…`, `prettier-ignore`) and a license header are allowed. In `*.prueba.cjs` tests a comment may stay only when it names a real bug or edge case and starts with `Bug:` or `Edge case:`.
 
 ## Before building something people will see
 
