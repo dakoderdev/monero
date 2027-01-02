@@ -97,6 +97,7 @@
     margin-top: 8px;
   }
 
+  .aviso:has(#hint:not(:empty)),
   #anotar,
   #ajustes {
     max-width: 560px;
