@@ -2,7 +2,7 @@ const COLORES_ENTRO_Y_SALIO = ['#008a55', '#d2353b'];
 const OPACIDAD_DE_LOS_MESES_NO_ELEGIDOS = 0.28;
 const MS_PARA_ACOMODARSE = 600;
 
-const calma = matchMedia('(prefers-reduced-motion: reduce)');
+const calma = Ajustes.calma;
 function hoja(lienzo) {
   const dpr = Math.min(devicePixelRatio || 1, 2),
     pincel = lienzo.getContext('2d');

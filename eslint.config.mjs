@@ -3,6 +3,7 @@ import globals from 'globals';
 import { moneroPlugin } from './scripts/no-comments.mjs';
 
 const globalsSharedBetweenScriptsBySourceFile = {
+  'ajustes.js': ['Ajustes'],
   'calendario.js': ['Calendario'],
   'leer.js': ['Leer'],
   'extracto.js': ['table', 'xlsx', 'pdf', 'money', 'movements', 'tarjeta', 'movimientosTarjeta'],
@@ -10,6 +11,7 @@ const globalsSharedBetweenScriptsBySourceFile = {
     'DOT',
     'ponerTotal',
     'dots',
+    'cifraComun',
     'braille',
     'luzEn',
     'grano',

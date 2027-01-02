@@ -99,7 +99,7 @@ function encender(caja) {
   const lienzo = document.createElement('canvas'),
     quieto = document.createElement('canvas'),
     sello = document.createElement('canvas'),
-    calma = matchMedia('(prefers-reduced-motion: reduce)'),
+    calma = Ajustes.calma,
     pincel = lienzo.getContext('2d');
   lienzo.setAttribute('aria-hidden', 'true');
   sello.width = sello.height = 64;
@@ -234,6 +234,17 @@ function dots(t, neg, columnas = 0) {
       for (let i = -12; i < Math.max(vista, 70) + 12; i++)
         g += `<circle class="apagado" cx="${i + 0.5}" cy="${y + 0.5}" r="${unlitRadius(y)}"/>`;
   return `<svg viewBox="0 0 ${vista} 7" preserveAspectRatio="xMidYMid" role="img" aria-label="${neg ? 'Faltan' : 'Quedó'} ${t}">${g}<g transform="translate(${-izq})">${c}</g></svg>`;
+}
+const FLECHAS_COMUNES = {
+  entra: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  sale: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+};
+function cifraComun(t, neg, clase = '') {
+  const flecha =
+    neg === null
+      ? ''
+      : `<svg class="${neg ? 'out' : 'in'}" viewBox="0 0 24 24" aria-hidden="true">${FLECHAS_COMUNES[neg ? 'sale' : 'entra']}</svg>`;
+  return `<span class="cifra-comun ${clase}" role="img" aria-label="${neg ? 'Faltan' : 'Quedó'} ${t}"><span aria-hidden="true">${t}</span>${flecha}</span>`;
 }
 function braille(v) {
   const n = Math.max(1, Math.round(v / 1e4)),

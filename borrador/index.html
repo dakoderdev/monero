@@ -861,11 +861,6 @@
       #empezar:hover {
         background: #2c302e;
       }
-      @media (prefers-reduced-motion: reduce) {
-        .barra span {
-          transition: none;
-        }
-      }
       #inicio-otro {
         min-height: 56px;
         border-radius: 999px;
@@ -1445,7 +1440,7 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        width: min(104px, 29vw);
+        width: min(88px, 22vw);
         height: 54px;
         border-radius: 999px;
         font-size: 11px;
@@ -1601,6 +1596,150 @@
       .cuaderno .aviso {
         background: #303532;
       }
+      .menos-movimiento *,
+      .menos-movimiento *::before,
+      .menos-movimiento *::after {
+        transition: none !important;
+        animation: none !important;
+        scroll-behavior: auto !important;
+      }
+      .letra-comun .cifra {
+        font-family: Inter, system-ui, sans-serif;
+        font-weight: 600;
+      }
+      .cifra-comun {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.1em;
+        font-size: 48px;
+        line-height: 56px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+      }
+      .cifra-comun svg {
+        width: 0.7em;
+        height: 0.7em;
+        fill: none;
+        stroke-width: 2.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .cifra-comun svg.in {
+        stroke: #006b47;
+      }
+      .cifra-comun svg.out {
+        stroke: #ad1b21;
+      }
+      .cabeza .cifra-comun {
+        position: relative;
+      }
+      .cabeza .cifra-comun svg.in {
+        stroke: #00b368;
+      }
+      .cabeza .cifra-comun svg.out {
+        stroke: #ff5a5f;
+      }
+      .letra-comun .cabeza .total canvas {
+        display: none;
+      }
+      .q .cifra-comun.monto {
+        display: flex;
+        color: #0d0f0e;
+      }
+      #ajustes h1 {
+        font-size: 28px;
+        line-height: 34px;
+        font-weight: 600;
+      }
+      .ajuste-texto {
+        color: #4d524f;
+        margin-bottom: 12px;
+      }
+      .letras {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .letras button {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 16px 12px;
+        border-radius: 16px;
+        background: #fafcfb;
+        box-shadow: inset 0 0 0 1.5px #cddfd7;
+        font-weight: 500;
+      }
+      .letras [aria-pressed='true'] {
+        box-shadow: inset 0 0 0 2.5px #0d0f0e;
+      }
+      .letras .muestra {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 40px;
+        width: 100%;
+      }
+      .letras .muestra svg {
+        height: 24px;
+        width: auto;
+        fill: #0d0f0e;
+      }
+      .letras .cifra-comun {
+        font-size: 30px;
+        line-height: 40px;
+      }
+      .interruptor {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        min-height: 64px;
+        cursor: pointer;
+      }
+      .interruptor span {
+        display: flex;
+        flex-direction: column;
+      }
+      .interruptor b {
+        font-weight: 500;
+      }
+      .interruptor small {
+        font-size: 15px;
+        line-height: 20px;
+        color: #4d524f;
+      }
+      .interruptor input {
+        flex: none;
+        appearance: none;
+        position: relative;
+        width: 52px;
+        height: 32px;
+        border-radius: 999px;
+        background: #b4bab7;
+        transition: background-color 0.15s;
+      }
+      .interruptor input::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+        transition: transform 0.15s;
+      }
+      .interruptor input:checked {
+        background: #006b47;
+      }
+      .interruptor input:checked::after {
+        transform: translateX(20px);
+      }
     </style>
   </head>
   <body>
@@ -1738,6 +1877,19 @@
         <div id="r-consultorio"></div>
         <div id="r-detalle"></div>
       </section>
+      <section id="ajustes" aria-labelledby="ajustes-titulo" hidden>
+        <h1 id="ajustes-titulo">Ajustes</h1>
+        <h2 id="letras-titulo">Cómo se ven los números</h2>
+        <p class="ajuste-texto">
+          Los importes grandes, como el total del mes y el que escribís al anotar.
+        </p>
+        <div id="ajustes-letras"></div>
+        <h2>Movimiento</h2>
+        <label class="interruptor"
+          ><span><b>Menos movimiento</b><small id="movimiento-nota"></small></span
+          ><input type="checkbox" role="switch" id="menos-movimiento"
+        /></label>
+      </section>
       <div id="rev"></div>
     </main>
     <nav id="tabs" aria-label="Secciones">
@@ -1752,9 +1904,16 @@
         >Anotar</button
       ><button type="button" data-tab="resumen">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11" /></svg
-        >Resumen
+        >Resumen</button
+      ><button type="button" data-tab="ajustes">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+          <circle cx="16" cy="7" r="2" />
+          <circle cx="10" cy="17" r="2" /></svg
+        >Ajustes
       </button>
     </nav>
+    <script src="ajustes.js"></script>
     <script src="calendario.js"></script>
     <script src="leer.js"></script>
     <script src="extracto.js"></script>
