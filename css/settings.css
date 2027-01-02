@@ -1,0 +1,146 @@
+.menos-movimiento *,
+.menos-movimiento *::before,
+.menos-movimiento *::after {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+}
+.letra-comun .cifra {
+  font-family: Inter, system-ui, sans-serif;
+  font-weight: 600;
+}
+.cifra-comun {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1em;
+  font-size: 48px;
+  line-height: 56px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.cifra-comun svg {
+  width: 0.7em;
+  height: 0.7em;
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cifra-comun svg.in {
+  stroke: #006b47;
+}
+.cifra-comun svg.out {
+  stroke: #ad1b21;
+}
+.cabeza .cifra-comun {
+  position: relative;
+}
+.cabeza .cifra-comun svg.in {
+  stroke: #00b368;
+}
+.cabeza .cifra-comun svg.out {
+  stroke: #ff5a5f;
+}
+.letra-comun .cabeza .total canvas {
+  display: none;
+}
+.q .cifra-comun.monto {
+  display: flex;
+  color: #0d0f0e;
+}
+#ajustes h1 {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 600;
+}
+.ajuste-texto {
+  color: #4d524f;
+  margin-bottom: 12px;
+}
+.letras {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.letras button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 12px;
+  border-radius: 16px;
+  background: #fff;
+  font-weight: 500;
+}
+.letras button:hover {
+  background: #f3f8f5;
+}
+.letras [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px #0d0f0e;
+}
+.letras .muestra {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  width: 100%;
+}
+.letras .muestra svg {
+  height: 24px;
+  width: auto;
+  fill: #0d0f0e;
+}
+.letras .cifra-comun {
+  font-size: 30px;
+  line-height: 40px;
+}
+.interruptor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  cursor: pointer;
+}
+.interruptor span {
+  display: flex;
+  flex-direction: column;
+}
+.interruptor b {
+  font-weight: 500;
+}
+.interruptor small {
+  font-size: 15px;
+  line-height: 20px;
+  color: #4d524f;
+}
+.interruptor input {
+  flex: none;
+  appearance: none;
+  position: relative;
+  width: 52px;
+  height: 32px;
+  border-radius: 999px;
+  background: #b4bab7;
+  transition: background-color 0.15s;
+}
+.interruptor input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s;
+}
+.interruptor input:checked {
+  background: #006b47;
+}
+.interruptor input:checked::after {
+  transform: translateX(20px);
+}

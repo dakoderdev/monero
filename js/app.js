@@ -253,22 +253,11 @@ let paso = 1,
   lista = false,
   mensual = null;
 const nuevo = $('#nuevo');
-const ANCHOS_POR_LETRA = {
-  puntos: { '.': 0.2, ',': 0.3, cifra: 0.6 },
-  comun: { '.': 0.28, ',': 0.28, cifra: 0.64 },
-};
-const largo = (text) => {
-  const anchos = ANCHOS_POR_LETRA[Ajustes.actuales().letra];
-  return [...text].reduce((n, c) => n + (anchos[c] ?? anchos.cifra), 0);
-};
-const letraComun = () => Ajustes.actuales().letra === 'comun';
-const importeGrande = (t, neg, columnas) =>
-  letraComun() ? cifraComun(t, neg) : dots(t, neg, columnas);
 function renderAmount() {
   const input = nuevo.importe,
     arrow = $('#flecha'),
     income = elegido && isIncome(elegido),
-    wide = largo(input.value || '0') + 0.1;
+    wide = anchoDeImporte(input.value || '0') + 0.1;
   input.style.width = wide + 'em';
   arrow.textContent = elegido ? (income ? '↑' : '↓') : '';
   arrow.className = income ? 'in' : 'out';
@@ -607,7 +596,6 @@ function showTab(name = tab) {
   for (const id of ['cuaderno', 'anotar']) $('#' + id).hidden = asking || tab !== id;
   $('#grafico').hidden = asking || tab !== 'resumen';
   $('#ajustes').hidden = asking || tab !== 'ajustes';
-  if (tab === 'ajustes') renderAjustes();
   $('#tabs').hidden = asking;
   document.body.classList.toggle('cuaderno', tab === 'cuaderno' && !asking);
   const negro = inicio ? !$('#portada').hidden : !asking && tab === 'cuaderno';
@@ -887,10 +875,7 @@ function card(left, who, when, amount, income, body) {
     '</b> ' +
     esc(when) +
     '</p>' +
-    (letraComun()
-      ? cifraComun(moneyText(amount), !income, 'monto')
-      : dots(moneyText(amount), !income).replace('<svg ', '<svg class="monto" ')
-    ).replace(/aria-label="\S+ /, 'aria-label="' + (income ? 'Entró ' : 'Salió ')) +
+    importeDePregunta(moneyText(amount), income) +
     body +
     '</div>'
   );
@@ -1406,12 +1391,6 @@ document.addEventListener('click', async (event) => {
     )?.focus();
     return;
   }
-  if (s.letra) {
-    elegirLetra(s.letra);
-    renderAjustes();
-    $('#ajustes [data-letra="' + s.letra + '"]')?.focus();
-    return;
-  }
   if (s.tab) {
     if (s.tab === 'anotar' && tab === 'anotar' && paso === 2) {
       goStep(1);
@@ -1560,6 +1539,7 @@ document.addEventListener('click', async (event) => {
     nuevo.importe.focus({ preventScroll: true });
     return;
   }
+  renderAmount();
   draw();
 });
 $('#file').onchange = (e) => {
@@ -1577,46 +1557,6 @@ addEventListener('drop', (e) => {
   e.preventDefault();
   document.body.classList.remove('over');
   if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]);
-});
-const MUESTRA_DE_IMPORTE = '$1.250';
-function opcionDeLetra(letra, nombre, muestra) {
-  return (
-    '<button type="button" data-letra="' +
-    letra +
-    '" aria-pressed="' +
-    (Ajustes.actuales().letra === letra) +
-    '"><span class="muestra" aria-hidden="true">' +
-    muestra +
-    '</span>' +
-    nombre +
-    '</button>'
-  );
-}
-function opcionesDeLetra() {
-  return (
-    '<div class="letras" role="group" aria-label="Cómo se ven los números">' +
-    opcionDeLetra('puntos', 'Con puntos', dots(MUESTRA_DE_IMPORTE, null, 1)) +
-    opcionDeLetra('comun', 'Letra común', cifraComun(MUESTRA_DE_IMPORTE, null)) +
-    '</div>'
-  );
-}
-function renderAjustes() {
-  const menos = Ajustes.calma.matches;
-  $('#ajustes-letras').innerHTML = opcionesDeLetra();
-  $('#menos-movimiento').checked = menos;
-  $('#movimiento-nota').textContent =
-    Ajustes.elDispositivoLoPide() && Ajustes.actuales().menosMovimiento === null
-      ? 'Tu dispositivo pide menos movimiento, así que ya viene activado.'
-      : 'Frena las animaciones, como la portada y el gráfico del resumen.';
-}
-function elegirLetra(letra) {
-  Ajustes.guardar({ letra });
-  renderAmount();
-  if (state) draw();
-}
-$('#menos-movimiento').addEventListener('change', (e) => {
-  Ajustes.guardar({ menosMovimiento: e.target.checked });
-  renderAjustes();
 });
 let obPaso = 0,
   obListo = false,
@@ -1714,12 +1654,7 @@ const PASOS = [
       ).join('') +
       '</div>',
   },
-  {
-    titulo: '¿Cómo querés ver los números?',
-    texto:
-      'Los importes grandes, como el total del mes, se pueden ver con puntos o con letra común, que es más fácil de leer. Lo podés cambiar cuando quieras en Ajustes.',
-    cuerpo: () => opcionesDeLetra(),
-  },
+  PASO_DE_LETRA,
   {
     titulo: 'Así queda tu cuaderno',
     texto: 'Si algo no va, volvé atrás y cambialo.',
@@ -1848,7 +1783,6 @@ async function inicioClick(s) {
   else if (s.casa) elegirCasa(s.casa);
   else if (s.mensual) respuestas.mensuales = toggle(respuestas.mensuales, s.mensual);
   else if (s.diario) respuestas.diario = toggle(respuestas.diario, s.diario);
-  else if (s.letra) elegirLetra(s.letra);
   else if (s.ob === 'seguir' && obMama) return empezar('mama');
   else if (s.ob === 'otro' && obMama) {
     obMama = false;

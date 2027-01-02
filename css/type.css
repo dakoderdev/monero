@@ -1,0 +1,44 @@
+body {
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+button,
+input {
+  letter-spacing: inherit;
+}
+h3 {
+  font-weight: 400;
+  font-size: 32px;
+  line-height: 36px;
+  letter-spacing: -0.04em;
+}
+h2,
+.q p b,
+#rev .q h2 {
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+#up,
+.q .si,
+.seg [aria-pressed='true'] {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.sub {
+  gap: 6px;
+}
+.sub > span:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+}
+.sub small {
+  flex-basis: 100%;
+}
+.sub .abre {
+  min-height: 44px;
+  color: #4d524f;
+  gap: 4px;
+}

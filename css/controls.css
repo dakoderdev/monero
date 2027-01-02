@@ -1,0 +1,172 @@
+.nada {
+  margin-top: 32px;
+  color: #4d524f;
+}
+.nada button {
+  min-height: 44px;
+  color: #0d0f0e;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chips button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #d9d9d9;
+}
+.chips button:hover,
+.q .otra:hover {
+  background: #cecece;
+}
+.chips [aria-pressed='true'] {
+  background: #171a18;
+  color: #fff;
+}
+.chips [aria-pressed='true']:hover,
+.rapidos [aria-pressed='true']:hover {
+  background: #2c302e;
+}
+.chips .mas {
+  background: none;
+  color: #4d524f;
+}
+.abre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: #171a18;
+}
+.abre svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: #4d524f;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.abre[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 56px;
+  border-bottom: 1px solid #c6c6c6;
+  cursor: pointer;
+  list-style: none;
+}
+summary span {
+  color: #4d524f;
+}
+body.over {
+  background: #d9d9d9;
+}
+#undo {
+  font-size: 15px;
+  color: #006b47;
+}
+#rev {
+  margin-top: 0;
+}
+.q .si:disabled {
+  background: #d9d9d9;
+  color: #4d524f;
+  cursor: default;
+}
+.parte {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 20px;
+  margin-bottom: 8px;
+  border-radius: 0;
+  background: #d9d9d9;
+  text-align: left;
+}
+.parte[aria-pressed='true'] {
+  background: #171a18;
+  color: #fff;
+}
+#rev .parte[aria-pressed='true'] small {
+  color: #d5dad7;
+}
+#dolar input {
+  display: block;
+  width: 100%;
+  height: 56px;
+  margin-bottom: 8px;
+  padding: 0 20px;
+  border-radius: 0;
+  background: #d9d9d9;
+  cursor: text;
+}
+#dolar {
+  margin-top: 32px;
+}
+.aviso:has(#hint:not(:empty)) {
+  position: sticky;
+  z-index: 3;
+  top: calc(12px + env(safe-area-inset-top));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  margin: -12px 0 16px;
+  padding: 0 20px;
+  border-radius: 24px;
+  background: #0d0f0e;
+}
+.aviso .hint {
+  margin: 0;
+  padding: 12px 0;
+  color: #fff;
+}
+.aviso .hint:empty {
+  padding: 0;
+}
+.aviso #undo {
+  min-height: 44px;
+  color: #2fd08c;
+}
+.aviso :focus-visible {
+  outline-color: #fff;
+}
+.sub .abre {
+  width: auto;
+  height: auto;
+  margin: 0;
+  font-size: 15px;
+}
+.hijo {
+  padding-left: 16px;
+}
+.hijo b {
+  font-weight: 500;
+}
+.hijo ~ .sub {
+  padding-left: 32px;
+}
+.sub small {
+  display: block;
+  color: #4d524f;
+  overflow-wrap: anywhere;
+}
+#later {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: #d9d9d9;
+}
+#mensuales button {
+  margin: 0;
+  text-align: left;
+}

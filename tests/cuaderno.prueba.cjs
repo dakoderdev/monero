@@ -3,13 +3,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const Leer = require('./leer');
-const Calendario = require('./calendario');
+const Leer = require('../js/leer');
+const Calendario = require('../js/calendario');
 const read = (file) => fs.readFileSync(path.join(__dirname, file), 'utf8');
 const { Cuaderno, table, movements, tarjeta, movimientosTarjeta, money } = vm.runInNewContext(
-  read('cuaderno.js') +
+  read('../js/cuaderno.js') +
     '\n' +
-    read('extracto.js') +
+    read('../js/extracto.js') +
     '\n({Cuaderno,table,movements,tarjeta,movimientosTarjeta,money})',
   { crypto: require('node:crypto').webcrypto, Leer, Calendario },
 );
@@ -473,7 +473,7 @@ test("charging per consultation uses general words, not Mum's patients and obra 
 
 test('amounts show the thousands dot as they are typed and read back the same', () => {
   const { formatAmountAsTyped } = vm.runInNewContext(
-    read('importe.js') + '\n({formatAmountAsTyped})',
+    read('../js/importe.js') + '\n({formatAmountAsTyped})',
   );
   const box = () => ({
     value: '',

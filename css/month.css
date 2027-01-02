@@ -1,0 +1,132 @@
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.seg {
+  display: flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: #cddfd7;
+  font-size: 15px;
+}
+.seg button {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: #4d524f;
+}
+.seg [aria-pressed='true'] {
+  background: #0d0f0e;
+  color: #fff;
+  font-weight: 500;
+  box-shadow: none;
+}
+.mes {
+  display: flex;
+  align-items: center;
+  margin-left: -10px;
+}
+.mes span {
+  min-width: 64px;
+  text-align: center;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.mes button {
+  width: 40px;
+  height: 44px;
+}
+.mes svg {
+  display: block;
+}
+.mes button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.mes svg,
+.r svg {
+  width: 20px;
+  height: 20px;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.apagado {
+  fill: #0d0f0e;
+  opacity: 0.115;
+}
+.total .flecha {
+  fill: #006b47;
+}
+.total .flecha.baja {
+  fill: #ad1b21;
+}
+.total {
+  margin: 16px 0 12px;
+  padding: 20px;
+  border-radius: 0;
+  color: #0d0f0e;
+}
+.total,
+.q .monto {
+  clip-path: inset(0);
+}
+.total svg,
+.q .monto {
+  overflow: visible;
+}
+.total svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 56px;
+  fill: currentColor;
+}
+.io {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  color: #4d524f;
+}
+.io span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.io svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: #006b47;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.io svg.out {
+  stroke: #ad1b21;
+}
+.io b {
+  font-weight: 500;
+  color: #171a18;
+}
+.io .in {
+  color: #006b47;
+}
+.hint,
+.pend {
+  font-size: 15px;
+  line-height: 20px;
+  color: #4d524f;
+  margin-top: 12px;
+}
+.pend button {
+  min-height: 36px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  margin-left: 12px;
+}

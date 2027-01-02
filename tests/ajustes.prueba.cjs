@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const Ajustes = require('./ajustes');
+const Ajustes = require('../js/ajustes');
 
 test('nothing saved means the dotted amounts and following the device on motion', () => {
   assert.deepEqual(Ajustes.leer(null), { letra: 'puntos', menosMovimiento: null });
@@ -43,7 +43,7 @@ test('unreadable or unknown saved settings fall back to the defaults', () => {
 
 test('the plain font shows the amount as text with the direction for screen readers', () => {
   const { cifraComun } = vm.runInNewContext(
-    fs.readFileSync(path.join(__dirname, 'importe.js'), 'utf8') + '\n({cifraComun})',
+    fs.readFileSync(path.join(__dirname, '../js/importe.js'), 'utf8') + '\n({cifraComun})',
   );
   const sube = cifraComun('$12.345', false);
   assert.match(sube, /aria-label="Quedó \$12\.345"/);

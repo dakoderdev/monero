@@ -1,0 +1,184 @@
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rubros {
+  padding: 4px 0 16px;
+}
+.sentido {
+  margin: 16px 0 4px;
+  font-weight: 600;
+}
+.in:is(.sentido, h2 span) {
+  color: #006b47;
+}
+.out:is(.sentido, h2 span) {
+  color: #ad1b21;
+}
+.grupo {
+  padding: 12px 0 4px;
+}
+.sentido + .grupo {
+  padding-top: 4px;
+}
+.grupo > span {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 15px;
+  line-height: 20px;
+  color: #4d524f;
+}
+.grupo .chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+.grupo .chips button {
+  min-height: 48px;
+  padding: 4px 10px;
+  font-size: 15px;
+  line-height: 18px;
+}
+.caja {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 132px;
+  margin: 0 -20px 16px;
+  padding: 0 32px;
+  cursor: text;
+}
+.cifra {
+  display: flex;
+  align-items: center;
+  font-family: Puntos;
+  font-size: min(120px, calc(100cqi / var(--largo, 1.3)));
+  line-height: 0.9;
+  letter-spacing: 0;
+}
+.cifra input {
+  height: 132px;
+  cursor: text;
+  outline: none;
+  caret-color: #0d0f0e;
+}
+.cifra input::placeholder {
+  color: inherit;
+  opacity: 1;
+}
+.cifra:has(:placeholder-shown) > :not(#flecha) {
+  color: #8a938e;
+}
+#flecha:not(:empty) {
+  margin-left: 0.1em;
+}
+#flecha.in {
+  color: #006b47;
+}
+#flecha.out {
+  color: #ad1b21;
+}
+.caja:has(input:read-only) {
+  pointer-events: none;
+}
+.rapidos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.rapidos.una {
+  grid-template-columns: 1fr;
+}
+.rapidos button {
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #d9d9d9;
+}
+.rapidos button:hover {
+  background: #cecece;
+}
+.rapidos [aria-pressed='true'] {
+  background: #171a18;
+  color: #fff;
+}
+#anotar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(100vh - 144px - env(safe-area-inset-bottom));
+  min-height: calc(100svh - 144px - env(safe-area-inset-bottom));
+}
+#anotar:has(#nuevo:not([hidden]) [type='submit'][hidden]):has(#up[hidden])::after {
+  content: '';
+  height: 88px;
+}
+#volver {
+  position: absolute;
+  z-index: 1;
+  top: -12px;
+  left: -6px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding-right: 12px;
+}
+#volver svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#paso2 h2 {
+  margin: 0 0 16px;
+  font-size: 20px;
+  text-align: center;
+}
+#paso2 .rapidos {
+  margin-bottom: 16px;
+}
+.campo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  border-top: 1px solid #c6c6c6;
+}
+.campo input:not([type='checkbox']) {
+  min-width: 0;
+  height: 44px;
+  text-align: right;
+  cursor: text;
+}
+.campo input[name='que'] {
+  flex: 1;
+  padding: 0 12px;
+  background: #cddfd7;
+  text-align: left;
+}
+.campo [type='checkbox'] {
+  width: 24px;
+  height: 24px;
+  accent-color: #0d0f0e;
+}
+#nuevo [type='submit'] {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 32px;
+  border-radius: 999px;
+  background: #0d0f0e;
+  color: #fff;
+  font-weight: 500;
+}
+#nuevo [type='submit']:hover {
+  background: #2c302e;
+}

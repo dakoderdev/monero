@@ -1,4 +1,4 @@
-const { leer } = require('./leer.js');
+const { leer } = require('../js/leer.js');
 const fijo = { alq: 620000, exp: 198000, luz: 45900, club: 68000, agua: 18900, sus: 9500 };
 const last = (id) =>
   fijo[id] ? { a: fijo[id], regular: true } : id === 'verd' ? { a: 12600 } : null;
