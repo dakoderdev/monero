@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="css/chart.css" />
     <link rel="stylesheet" href="css/layout.css" />
     <link rel="stylesheet" href="css/settings.css" />
+    <link rel="stylesheet" href="css/desktop.css" />
   </head>
   <body>
     <main>
@@ -48,43 +49,45 @@
         </div>
       </section>
       <div id="cuaderno">
-        <header class="cabeza">
-          <div class="top">
-            <div class="mes">
-              <button id="ant" aria-label="Anterior">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m15 5-7 7 7 7" />
-                </svg></button
-              ><span id="mes"></span
-              ><button id="sig" aria-label="Siguiente">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m9 5 7 7-7 7" />
-                </svg>
-              </button>
+        <div class="columna-del-mes">
+          <header class="cabeza">
+            <div class="top">
+              <div class="mes">
+                <button id="ant" aria-label="Anterior">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m15 5-7 7 7 7" />
+                  </svg></button
+                ><span id="mes"></span
+                ><button id="sig" aria-label="Siguiente">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m9 5 7 7-7 7" />
+                  </svg>
+                </button>
+              </div>
+              <div class="seg" role="group" aria-label="Ver por">
+                <button data-v="semana" aria-pressed="false">Semana</button
+                ><button data-v="mes" aria-pressed="true">Mes</button>
+              </div>
             </div>
-            <div class="seg" role="group" aria-label="Ver por">
-              <button data-v="semana" aria-pressed="false">Semana</button
-              ><button data-v="mes" aria-pressed="true">Mes</button>
+            <p class="total" id="total"></p>
+            <div class="io">
+              <span
+                >Entró <b class="in" id="in"></b
+                ><svg class="in" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m5 12 7-7 7 7" />
+                  <path d="M12 19V5" /></svg></span
+              ><span
+                >Salió <b id="out"></b
+                ><svg class="out" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 5v14" />
+                  <path d="m19 12-7 7-7-7" /></svg
+              ></span>
             </div>
-          </div>
-          <p class="total" id="total"></p>
-          <div class="io">
-            <span
-              >Entró <b class="in" id="in"></b
-              ><svg class="in" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m5 12 7-7 7 7" />
-                <path d="M12 19V5" /></svg></span
-            ><span
-              >Salió <b id="out"></b
-              ><svg class="out" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 5v14" />
-                <path d="m19 12-7 7-7-7" /></svg
-            ></span>
-          </div>
-        </header>
-        <button id="later" hidden></button>
-        <div class="pend" id="pend"></div>
-        <div class="pend" id="mensuales"></div>
+          </header>
+          <button id="later" hidden></button>
+          <div class="pend" id="pend"></div>
+          <div class="pend" id="mensuales"></div>
+        </div>
         <div id="list"></div>
       </div>
       <div id="anotar" hidden>
