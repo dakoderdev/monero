@@ -21,6 +21,13 @@ main:has(> #inicio:not([hidden])) {
   width: var(--ancho-sin-barra-de-desplazamiento, 100vw);
   height: 100%;
 }
+#festejo {
+  display: block;
+  flex: 1 0 220px;
+  width: 100%;
+  min-height: 0;
+  margin: -40px 0 24px;
+}
 .hoja {
   position: relative;
   z-index: 1;
@@ -228,6 +235,22 @@ main:has(> #inicio:not([hidden])) {
   padding: 16px calc(var(--ancho-sin-barra-de-desplazamiento, 100vw) / 2 - 50%)
     calc(20px + env(safe-area-inset-bottom));
   background: #e5f2eb;
+}
+#empezar,
+#inicio-otro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.inicio-botones svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 #empezar {
   width: 100%;

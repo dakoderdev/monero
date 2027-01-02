@@ -1708,6 +1708,7 @@ const PASO_MAMA = {
 function renderInicio() {
   const listo = obListo;
   const paso = obMama ? PASO_MAMA : PASOS[obPaso];
+  festejo.mostrar(listo);
   $('#portada').hidden = listo || (!obMama && obPaso > 0);
   $('#inicio-atras').hidden = listo || obMama || obPaso === 0;
   $('#inicio-saltar').hidden = listo || obMama || obPaso > PREGUNTAS;
@@ -1715,13 +1716,11 @@ function renderInicio() {
   $('#inicio-cuenta').textContent = 'Pregunta ' + obPaso + ' de ' + PREGUNTAS;
   $('.barra span').style.setProperty('--avance', (obPaso / PREGUNTAS) * 100 + '%');
   $('#inicio-titulo').textContent = listo ? 'Tu cuaderno está listo' : paso.titulo;
-  $('#inicio-texto').textContent = listo
-    ? 'Empezá anotando algo de hoy, o subí el resumen de tu banco y lo ordeno yo.'
-    : paso.texto;
+  $('#inicio-texto').textContent = listo ? COMO_EMPEZAR : paso.texto;
   $('#inicio-cuerpo').innerHTML = listo ? '' : paso.cuerpo();
-  $('#empezar').textContent = listo ? 'Anotar algo' : paso.boton || 'Seguir';
+  $('#empezar').innerHTML = listo ? SUBIR_RESUMEN : paso.boton || 'Seguir';
   $('#inicio-otro').hidden = !listo && !obMama;
-  $('#inicio-otro').textContent = obMama ? 'Armar el mío' : 'Subir un resumen del banco';
+  $('#inicio-otro').innerHTML = obMama ? 'Armar el mío' : ANOTAR_ALGO;
 }
 function irA(paso) {
   obPaso = Math.max(0, Math.min(PASOS.length - 1, paso));
@@ -1791,12 +1790,12 @@ async function inicioClick(s) {
   else if (s.ob === 'saltar') return empezar('general');
   else if (s.ob === 'seguir' && obListo) {
     obListo = false;
-    showTab('anotar');
+    showTab('cuaderno');
+    $('#file').click();
     return;
   } else if (s.ob === 'otro' && obListo) {
     obListo = false;
-    showTab('cuaderno');
-    $('#file').click();
+    showTab('anotar');
     return;
   } else if (s.ob === 'seguir' && obPaso === 0) return subirHoja();
   else if (s.ob === 'seguir')

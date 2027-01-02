@@ -21,10 +21,11 @@ const globalsSharedBetweenScriptsBySourceFile = {
     'LUZ_MINIMA_AL_RESPIRAR',
     'formatAmountAsTyped',
   ],
-  'trama.js': ['barras'],
+  'trama.js': ['barras', 'hoja'],
   'portada.js': ['portada'],
   'cuaderno.js': ['Cuaderno'],
   'vista-de-ajustes.js': ['anchoDeImporte', 'importeGrande', 'importeDePregunta', 'PASO_DE_LETRA'],
+  'festejo.js': ['festejo', 'COMO_EMPEZAR', 'SUBIR_RESUMEN', 'ANOTAR_ALGO'],
   'vendor/pdfjs': ['pdfjsLib'],
 };
 
