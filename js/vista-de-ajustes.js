@@ -20,13 +20,13 @@ function opcionDeLetra(letra, nombre, muestra) {
   return (
     '<button type="button" data-letra="' +
     letra +
+    '" aria-label="' +
+    nombre +
     '" aria-pressed="' +
     (Ajustes.actuales().letra === letra) +
     '"><span class="muestra" aria-hidden="true">' +
     muestra +
-    '</span>' +
-    nombre +
-    '</button>'
+    '</span></button>'
   );
 }
 function opcionesDeLetra() {
@@ -39,8 +39,7 @@ function opcionesDeLetra() {
 }
 const PASO_DE_LETRA = {
   titulo: '¿Cómo querés ver los números?',
-  texto:
-    'Los importes grandes, como el total del mes, se pueden ver con puntos o con letra común, que es más fácil de leer. Lo podés cambiar cuando quieras en Ajustes.',
+  texto: '',
   cuerpo: opcionesDeLetra,
 };
 function renderAjustes() {

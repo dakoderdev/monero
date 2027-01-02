@@ -55,9 +55,8 @@
   line-height: 34px;
   font-weight: 600;
 }
-.ajuste-texto {
-  color: #4d524f;
-  margin-bottom: 12px;
+#ajustes-letras {
+  margin-top: 12px;
 }
 .letras {
   display: grid;
@@ -66,13 +65,11 @@
 }
 .letras button {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 10px;
+  min-height: 104px;
   padding: 16px 12px;
   border-radius: 16px;
   background: #fff;
-  font-weight: 500;
 }
 .letras button:hover {
   background: #f3f8f5;
@@ -84,17 +81,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 40px;
   width: 100%;
+  container-type: inline-size;
 }
 .letras .muestra svg {
-  height: 24px;
-  width: auto;
+  width: calc(100% - 2rem);
+  height: auto;
   fill: #0d0f0e;
 }
 .letras .cifra-comun {
-  font-size: 30px;
-  line-height: 40px;
+  font-size: calc(28cqi - 0.5rem);
+  line-height: 1.2;
 }
 .interruptor {
   display: flex;
